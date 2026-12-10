@@ -1,0 +1,46 @@
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      send_alerts:
+        description: Enviar avisos reales por Whapi
+        required: true
+        type: boolean
+        default: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          test -s ~/.ssh/id_deploy
+          test -s ~/.ssh/known_hosts
+      - name: Prepare remote directory
+        run: ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'mkdir -p /opt/gangas-bot/data && chown 1000:1000 /opt/gangas-bot/data && chmod 700 /opt/gangas-bot/data'
+      - name: Upload source
+        run: rsync -az --delete --exclude=.git --exclude=.env --exclude=data -e 'ssh -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-bot/
+      - name: Upload configuration
+        env:
+          WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
+          WHAPI_TO: ${{ secrets.WHAPI_TO }}
+          SEND_ALERTS: ${{ inputs.send_alerts }}
+        run: |
+          test -n "$WHAPI_TOKEN"
+          test -n "$WHAPI_TO"
+          umask 077
+          if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
+          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nDRY_RUN=%s\nOLLAMA_MODEL=qwen3-vl:2b\nINTERVAL_MINUTES=30\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$dry_run" > /tmp/gangas-env
+          scp -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env
+          rm /tmp/gangas-env
+      - name: Start services and model
+        run: |
+          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build && docker compose exec -T ollama ollama pull qwen3-vl:2b && docker compose ps'

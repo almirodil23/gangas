@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
 import {candidate,assessText,priceFromText} from '../src/rules.js';
+const config=JSON.parse(readFileSync(new URL('../config/items.json',import.meta.url)));
 const item={id:'olympus-mju-i',maxPrice:75};
 test('cámara correcta bajo 75 euros',()=>assert.equal(candidate(item,{title:'Olympus MJU 1 analógica',description:'35mm f/3.5',price:69}),true));
 test('límite estricto y modelos distintos',()=>{
@@ -11,3 +13,40 @@ test('límite estricto y modelos distintos',()=>{
 test('descarta anuncio no probado',()=>assert.equal(assessText({title:'Olympus MJU',description:'Cámara sin probar desde hace muchos años'}).status,'reject'));
 test('no certifica funcionamiento con descripción escasa',()=>assert.equal(assessText({title:'Olympus MJU',description:'Bonita'}).status,'review'));
 test('precio europeo',()=>assert.equal(priceFromText('Cámara por 69,50 €'),69.5));
+test('todos los artículos tienen modelo y umbral específico',()=>{
+  const examples={
+    'olympus-mju-i':['Olympus Mju 1',75],
+    'olympus-mju-ii':['Olympus Mju II',75],
+    'ddj-flx4':['Pioneer DDJ-FLX4',180],
+    'cdj-350':['Pioneer CDJ-350',150],
+    'xdj-700':['Pioneer XDJ-700',450],
+    'xone-22':['Allen Heath Xone:22',140],
+    'xone-23':['Allen Heath Xone:23',180],
+    'xone-24':['Allen Heath Xone:24',250],
+    'xone-43':['Allen Heath Xone:43',400],
+    'xone-92':['Allen Heath Xone:92',750],
+    'xone-96':['Allen Heath Xone:96',1000]
+  };
+  assert.equal(config.length,Object.keys(examples).length);
+  for (const entry of config) {
+    const [title,limit]=examples[entry.id];
+    assert.equal(entry.maxPrice,limit,entry.id);
+    assert.equal(candidate(entry,{title,price:limit-1,description:'Funciona'}),true,entry.id);
+    assert.equal(candidate(entry,{title,price:limit,description:'Funciona'}),false,entry.id);
+  }
+});
+test('mju I y II no se confunden con Zoom o digitales',()=>{
+  const first=config.find(x=>x.id==='olympus-mju-i');
+  const second=config.find(x=>x.id==='olympus-mju-ii');
+  assert.equal(candidate(first,{title:'Olympus mju II',price:50}),false);
+  assert.equal(candidate(second,{title:'Olympus mju I',price:50}),false);
+  assert.equal(candidate(second,{title:'Olympus Mju II Zoom 80',price:50}),false);
+  assert.equal(candidate(first,{title:'Olympus mju 1 digital',price:50}),false);
+});
+test('no contabiliza una pareja de reproductores como una unidad',()=>{
+  for (const id of ['cdj-350','xdj-700']) {
+    const entry=config.find(x=>x.id===id);
+    assert.equal(candidate(entry,{title:`Pareja Pioneer ${id} 2 unidades`,price:entry.maxPrice-1,description:'Funcionan'}),false);
+    assert.equal(candidate(entry,{title:`Pioneer ${id}`,price:entry.maxPrice-1,description:'Vendo dos unidades por separado'}),false);
+  }
+});

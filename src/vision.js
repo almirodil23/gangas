@@ -1,9 +1,13 @@
-function parseVerdict(value) {
+export function parseVerdict(value) {
   const match = String(value).match(/\{[\s\S]*\}/);
   if (!match) throw new Error('Respuesta visual no es JSON');
   const data = JSON.parse(match[0]);
   if (!['ok','damage','unclear'].includes(data.verdict)) throw new Error('Veredicto visual inválido');
-  return {verdict:data.verdict,reason:String(data.reason || '').slice(0,200)};
+  const reason=String(data.reason || '').slice(0,200);
+  if (data.verdict === 'ok' && /\b(user manual|manual de usuario|manual|instrucciones|instruction booklet|decksaver|soporte|funda|keychain|llavero|cable|flightcase|protective cover|carrying case)\b/i.test(reason)) {
+    return {verdict:'unclear',reason:`Parece un accesorio: ${reason}`};
+  }
+  return {verdict:data.verdict,reason};
 }
 
 export async function inspectImages(listing, options = {}) {

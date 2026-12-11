@@ -11,6 +11,7 @@ const interval = Math.max(15,Number(process.env.INTERVAL_MINUTES || 30));
 const platforms = (process.env.PLATFORMS || 'wallapop').split(',').map(p=>p.trim()).filter(p=>['wallapop','vinted'].includes(p));
 const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.trim()).filter(Boolean));
 const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
+const alertLimit = Math.max(1,Number(process.env.ALERT_LIMIT || 3));
 let running = false;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
@@ -26,9 +27,11 @@ async function notify(listing,item,text,vision) {
 async function cycle() {
   if (running) return;
   running=true;
-  const previous = await state();
   let browser;
   try {
+    const previous = await state();
+    const seen = new Set();
+    let sent = 0;
     browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
     const context = await browser.newContext({locale:'es-ES'});
     if (platforms.includes('wallapop')) {
@@ -44,9 +47,11 @@ async function cycle() {
       try {links = await search(context,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
       console.log(`${item.id} ${platform} «${query}»: ${links.length} anuncios encontrados`);
       for (const url of links) {
+        const key = `${item.id}:${platform}:${new URL(url).pathname}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
         try {
           const listing = await detail(context,platform,url);
-          const key = `${item.id}:${platform}:${new URL(url).pathname}`;
           if (previous[key]?.alerted && listing.price >= previous[key].price) continue;
           if (!candidate(item,listing)) continue;
           const text = assessText(listing);
@@ -57,6 +62,7 @@ async function cycle() {
           if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);continue;}
           await notify(listing,item,text,vision);
           if (!dryRun) {previous[key]={price:listing.price,alerted:true,at:new Date().toISOString()};await save(previous);}
+          if (++sent >= alertLimit) return;
         } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
       }
     }

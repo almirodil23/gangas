@@ -20,6 +20,8 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 
 La acción **Prueba Wallapop y Whapi** es manual y envía un único mensaje de prueba, sin tratarlo como anuncio validado. La acción **Diagnóstico servidor y Wallapop** comprueba el acceso desde el servidor sin instalar el bot.
 
+El despliegue actual limita los avisos a uno por ciclo (`ALERT_LIMIT=1`). Los anuncios ya avisados quedan registrados en `data/state.json` para no repetirlos mientras el precio no baje; las búsquedas solapadas se deduplican dentro de cada ciclo.
+
 Para comprobar la primera ejecución en el servidor: `cd /opt/gangas-bot && docker compose logs -f --tail=100 bot`. Ejecuta pruebas locales con `npm test`. No se necesita puerto público ni webhook: Whapi se llama por HTTPS cuando hay un candidato.
 
 ## Configuración de búsquedas

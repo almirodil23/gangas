@@ -19,6 +19,12 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Compare public host-key fingerprints
+        run: |
+          echo 'Clave guardada para el puerto 2222:'
+          ssh-keygen -F '[116.203.79.167]:2222' -f ~/.ssh/known_hosts -l || true
+          echo 'Huellas públicas presentadas por el servidor:'
+          ssh-keyscan -T 8 -p 2222 116.203.79.167 2>/dev/null | ssh-keygen -lf - || true
       - name: Check host resources and public search
         run: |
           ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'free -h; df -h /; command -v docker; docker compose version; curl -sS -L --max-time 20 -o /dev/null -w "Wallapop HTTP %{http_code}\n" "https://es.wallapop.com/app/search?keywords=olympus%20mju%201&order_by=newest"'

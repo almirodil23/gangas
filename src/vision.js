@@ -32,8 +32,8 @@ export async function inspectImages(listing, options = {}) {
   if (!images.length) return {verdict:'unclear',reason:`No se pudieron leer las fotos${downloadError ? `: ${downloadError}` : ''}`};
   try {
     const response = await fetch(`${options.url || 'http://localhost:11434'}/api/chat`,{
-      method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(120000),
-      body:JSON.stringify({model:options.model || 'qwen3-vl:2b',stream:false,messages:[{role:'user',content:`Examina fotos de ${options.label || 'un artículo de segunda mano'}. Responde SOLO JSON {"verdict":"ok|damage|unclear","reason":"..."}. Marca damage si ves roturas, corrosión, piezas faltantes o daños visibles. Marca unclear si no se ve el producto con claridad. No afirmes que funciona por su apariencia: eso no se puede comprobar en fotos.`,images}]})
+      method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(180000),
+      body:JSON.stringify({model:options.model || 'qwen3-vl:2b-instruct',stream:false,format:'json',think:false,keep_alive:0,options:{num_ctx:4096,num_predict:160},messages:[{role:'user',content:`Examina fotos de ${options.label || 'un artículo de segunda mano'}. Responde SOLO JSON {"verdict":"ok|damage|unclear","reason":"..."}. Marca damage si ves roturas, corrosión, piezas faltantes o daños visibles. Marca unclear si no se ve el producto con claridad. No afirmes que funciona por su apariencia: eso no se puede comprobar en fotos.`,images}]})
     });
     if (!response.ok) throw new Error(`Ollama HTTP ${response.status}`);
     return parseVerdict((await response.json()).message?.content);

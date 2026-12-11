@@ -1,7 +1,7 @@
 import {priceFromText} from './rules.js';
 
 const platforms = {
-  wallapop: (q,maxPrice) => `https://es.wallapop.com/search?max_sale_price=${encodeURIComponent(maxPrice)}&keywords=${encodeURIComponent(q)}&order_by=most_relevance`,
+  wallapop: (q,maxPrice) => `https://es.wallapop.com/search?max_sale_price=${encodeURIComponent(maxPrice)}&keywords=${encodeURIComponent(q)}&order_by=newest`,
   vinted: (q,maxPrice) => `https://www.vinted.es/catalog?search_text=${encodeURIComponent(q)}&price_to=${encodeURIComponent(maxPrice)}&order=newest_first`,
 };
 const allowed = {wallapop:['es.wallapop.com'],vinted:['www.vinted.es']};

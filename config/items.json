@@ -1,1 +1,13 @@
-[{"id":"olympus-mju-i","name":"Olympus mju I (35 mm f/3,5)","queries":["olympus mju 1","olympus mju i","olympus stylus 35mm"],"maxPrice":75}]
+[
+  {"id":"olympus-mju-i","name":"Olympus mju I · 35 mm f/3,5","queries":["olympus mju 1","olympus mju 35mm 3.5"],"maxPrice":75},
+  {"id":"olympus-mju-ii","name":"Olympus mju II · 35 mm f/2,8","queries":["olympus mju ii"],"maxPrice":75},
+  {"id":"ddj-flx4","name":"Pioneer DDJ-FLX4","queries":["ddj flx4"],"maxPrice":180},
+  {"id":"cdj-350","name":"Pioneer CDJ-350","queries":["cdj 350"],"maxPrice":150,"singleOnly":true},
+  {"id":"xdj-700","name":"Pioneer XDJ-700","queries":["xdj 700"],"maxPrice":450,"singleOnly":true},
+  {"id":"xone-22","name":"Allen & Heath Xone:22","queries":["xone 22"],"maxPrice":140},
+  {"id":"xone-23","name":"Allen & Heath Xone:23","queries":["xone 23"],"maxPrice":180},
+  {"id":"xone-24","name":"Allen & Heath Xone:24","queries":["xone 24"],"maxPrice":250},
+  {"id":"xone-43","name":"Allen & Heath Xone:43","queries":["xone 43"],"maxPrice":400},
+  {"id":"xone-92","name":"Allen & Heath Xone:92","queries":["xone 92"],"maxPrice":750},
+  {"id":"xone-96","name":"Allen & Heath Xone:96","queries":["xone 96"],"maxPrice":1000}
+]

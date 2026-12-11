@@ -44,6 +44,7 @@ test('mju I y II no se confunden con Zoom o digitales',()=>{
   assert.equal(candidate(first,{title:'Olympus mju 1 digital',price:50}),false);
   assert.equal(candidate(second,{title:'Funda Olympus Mju II Limited',price:40}),false);
   assert.equal(candidate(second,{title:'Llavero Olympus Mju II',price:15}),false);
+  assert.equal(candidate(second,{title:'Olympus mju II',url:'https://es.wallapop.com/item/llavero-olympus-mju-1229638348',price:15}),false);
 });
 test('descarta anuncio portugués para piezas aun sin descripción',()=>{
   assert.equal(assessText({title:'Câmara Olympus mju II para peças',description:''}).status,'reject');

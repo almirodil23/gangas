@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+workdir=$(mktemp -d)
+trap 'rm -rf "$workdir"' EXIT
+python3 -m venv "$workdir/venv"
+"$workdir/venv/bin/pip" -q install --no-input --disable-pip-version-check 'undetected-chromedriver==3.5.5'
+cat > "$workdir/probe.py" <<'PY'
+import re,time
+import undetected_chromedriver as uc
+
+url='https://es.wallapop.com/search?max_sale_price=75&keywords=olympus%20mju%20ii&order_by=most_relevance'
+driver=None
+try:
+    driver=uc.Chrome(browser_executable_path='/usr/bin/google-chrome-stable',version_main=148,headless=True,use_subprocess=False)
+    driver.set_page_load_timeout(30)
+    driver.get(url)
+    time.sleep(4)
+    source=driver.page_source
+    links=set(re.findall(r'href=["\']([^"\']*/item/[^"\']+)["\']',source,re.I))
+    print('UC page title:',driver.title[:160],flush=True)
+    print('UC DOM bytes:',len(source),'item links:',len(links),flush=True)
+except Exception as error:
+    print('UC diagnostic error:',type(error).__name__,str(error)[:350],flush=True)
+finally:
+    if driver:
+        driver.quit()
+PY
+chown -R nobody:nogroup "$workdir"
+timeout --kill-after=5s 100s runuser -u nobody -- env HOME="$workdir" "$workdir/venv/bin/python" "$workdir/probe.py"

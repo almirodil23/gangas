@@ -6,14 +6,31 @@ export function candidate(item, listing) {
   const title = normalize(listing.title);
   const combined = normalize(`${listing.title} ${listing.description || ''}`);
   if (!Number.isFinite(listing.price) || listing.price >= item.maxPrice || listing.price <= 0) return false;
-  if (item.id === 'olympus-mju-i') {
-    if (/\b(zoom|digital|digitale|mju\s*(ii|2|iii|3|iv|4)|stylus\s*(epic|zoom))\b/.test(combined)) return false;
-    return /\b(mju|mu|stylus)\b/.test(title) && /\b(olympus|mju|stylus)\b/.test(combined);
+  if (item.singleOnly && /\b(pareja|pair|pack|lote|duo|dos\s+unidades|two\s+units|2\s*(?:x|unidades|uds?|cdj|xdj|players?|reproductores))\b/.test(combined)) return false;
+  if (item.id.startsWith('olympus-mju-')) {
+    if (/\b(zoom|digital|digitale|digitales|stylus\s+zoom|mju\s*(?:iii|iv|3|4))\b/.test(title)) return false;
+    if (item.id === 'olympus-mju-i') {
+      return /\b(olympus|stylus|mju)\b/.test(combined) &&
+        (/\bmju\s*[:\-]?\s*(?:i|1)\b/.test(title) || /\bolympus\s+stylus\b/.test(title) && !/\bepic\b/.test(title) ||
+          /\bmju\b/.test(title) && /\bf\s*\/?\s*3[.,]5\b/.test(combined));
+    }
+    return /\bmju\s*[:\-]?\s*(?:ii|2)\b|\bstylus\s+epic\b/.test(title);
   }
-  return true;
+  const patterns = {
+    'ddj-flx4': /\b(?:ddj\s*[-:]?\s*)?flx\s*[-:]?\s*4\b/,
+    'cdj-350': /\bcdj\s*[-:]?\s*350\b/,
+    'xdj-700': /\bxdj\s*[-:]?\s*700\b/,
+    'xone-22': /\bxone\s*[-:]?\s*22\b/,
+    'xone-23': /\bxone\s*[-:]?\s*23\b/,
+    'xone-24': /\bxone\s*[-:]?\s*24\b/,
+    'xone-43': /\bxone\s*[-:]?\s*43\b/,
+    'xone-92': /\bxone\s*[-:]?\s*92\b/,
+    'xone-96': /\bxone\s*[-:]?\s*96\b/
+  };
+  return Boolean(patterns[item.id]?.test(title));
 }
 
-const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar)|para\s+(?:reparar|piezas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
+const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|para\s+(?:reparar|piezas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
 
 export function assessText(listing) {
   const text = normalize(`${listing.title}. ${listing.description || ''}`);

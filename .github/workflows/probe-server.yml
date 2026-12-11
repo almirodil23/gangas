@@ -22,3 +22,6 @@ jobs:
       - name: Check host resources and public search
         run: |
           ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'free -h; df -h /; command -v docker; docker compose version; curl -sS -L --max-time 20 -o /dev/null -w "Wallapop HTTP %{http_code}\n" "https://es.wallapop.com/app/search?keywords=olympus%20mju%201&order_by=newest"'
+      - name: Check available browsers
+        run: |
+          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'for cmd in chromium chromium-browser google-chrome google-chrome-stable firefox python3; do command -v "$cmd" || true; done; docker images --format "{{.Repository}}:{{.Tag}}" | grep -E "playwright|chromium" || true'

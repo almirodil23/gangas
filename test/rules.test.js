@@ -42,6 +42,11 @@ test('mju I y II no se confunden con Zoom o digitales',()=>{
   assert.equal(candidate(second,{title:'Olympus mju I',price:50}),false);
   assert.equal(candidate(second,{title:'Olympus Mju II Zoom 80',price:50}),false);
   assert.equal(candidate(first,{title:'Olympus mju 1 digital',price:50}),false);
+  assert.equal(candidate(second,{title:'Funda Olympus Mju II Limited',price:40}),false);
+  assert.equal(candidate(second,{title:'Llavero Olympus Mju II',price:15}),false);
+});
+test('descarta anuncio portugués para piezas aun sin descripción',()=>{
+  assert.equal(assessText({title:'Câmara Olympus mju II para peças',description:''}).status,'reject');
 });
 test('no contabiliza una pareja de reproductores como una unidad',()=>{
   for (const id of ['cdj-350','xdj-700']) {

@@ -3,7 +3,7 @@ set -euo pipefail
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 python3 -m venv "$workdir/venv"
-"$workdir/venv/bin/pip" -q install --no-input --disable-pip-version-check 'undetected-chromedriver==3.5.5'
+"$workdir/venv/bin/pip" -q install --no-input --disable-pip-version-check 'setuptools>=70' 'undetected-chromedriver==3.5.5'
 cat > "$workdir/probe.py" <<'PY'
 import re,time
 import undetected_chromedriver as uc

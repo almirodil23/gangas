@@ -35,12 +35,19 @@ async function cycle() {
     browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
     const context = await browser.newContext({locale:'es-ES'});
     if (platforms.includes('wallapop')) {
-      const page = await context.newPage();
-      try {
-        const response = await page.goto('https://es.wallapop.com/', {waitUntil:'domcontentloaded',timeout:45000});
-        if (!response || response.status() >= 400) throw new Error(`Portada Wallapop HTTP ${response?.status() ?? 'sin respuesta'}; comprueba NordVPN`);
-        await page.waitForTimeout(3000);
-      } finally {await page.close();}
+      for (let attempt=1; attempt<=3; attempt++) {
+        const page = await context.newPage();
+        try {
+          const response = await page.goto('https://es.wallapop.com/', {waitUntil:'domcontentloaded',timeout:45000});
+          if (!response || response.status() >= 400) throw new Error(`Portada Wallapop HTTP ${response?.status() ?? 'sin respuesta'}; comprueba NordVPN`);
+          await page.waitForTimeout(3000);
+          break;
+        } catch (error) {
+          if (attempt === 3) throw error;
+          console.warn(`Portada Wallapop, intento ${attempt}: ${error.message}`);
+          await page.waitForTimeout(3000);
+        } finally {await page.close();}
+      }
     }
     for (const item of items) for (const platform of platforms) for (const query of item.queries) {
       let links;

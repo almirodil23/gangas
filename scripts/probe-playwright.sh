@@ -8,7 +8,7 @@ cd "$workdir"
 npm install --silent --no-audit --no-fund playwright@1.65.2
 cat > probe.mjs <<'JS'
 import {chromium} from 'playwright';
-const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome-stable',headless:false,args:['--disable-dev-shm-usage']});
+const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome-stable',headless:true,args:['--disable-dev-shm-usage']});
 const page=await browser.newPage();
 try {
   await page.goto('https://es.wallapop.com/',{waitUntil:'domcontentloaded',timeout:45000});
@@ -20,4 +20,4 @@ try {
 } finally {await browser.close();}
 JS
 chown -R nobody:nogroup "$workdir"
-timeout --kill-after=5s 90s runuser -u nobody -- env HOME="$workdir" xvfb-run -a node probe.mjs
+timeout --kill-after=5s 90s runuser -u nobody -- env HOME="$workdir" node probe.mjs

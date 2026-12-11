@@ -49,6 +49,12 @@ test('mju I y II no se confunden con Zoom o digitales',()=>{
 test('descarta anuncio portugués para piezas aun sin descripción',()=>{
   assert.equal(assessText({title:'Câmara Olympus mju II para peças',description:''}).status,'reject');
 });
+test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{
+  const flx=config.find(x=>x.id==='ddj-flx4');
+  assert.equal(candidate(flx,{title:'Soporte para Pioneer DDJ-FLX4',price:30}),false);
+  assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4',url:'https://es.wallapop.com/item/soporte-para-pioneer-ddj-flx4-1333112515',price:30}),false);
+  assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4 con funda',price:160}),true);
+});
 test('no contabiliza una pareja de reproductores como una unidad',()=>{
   for (const id of ['cdj-350','xdj-700']) {
     const entry=config.find(x=>x.id===id);

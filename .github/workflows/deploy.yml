@@ -1,5 +1,7 @@
 name: Deploy
 on:
+  push:
+    paths: ['.github/workflows/deploy.yml']
   workflow_dispatch:
     inputs:
       send_alerts:
@@ -10,6 +12,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Configure SSH
@@ -23,9 +26,19 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
           test -s ~/.ssh/id_deploy
       - name: Prepare remote directory
-        run: ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'mkdir -p /opt/gangas-bot/data && chown 1000:1000 /opt/gangas-bot/data && chmod 700 /opt/gangas-bot/data'
+        run: |
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nordvpn status | grep -q "^Status: Connected" && mkdir -p /opt/gangas-bot/data && chown 1000:1000 /opt/gangas-bot/data && chmod 700 /opt/gangas-bot/data' && exit 0
+            sleep 5
+          done
+          exit 1
       - name: Upload source
-        run: rsync -az --delete --exclude=.git --exclude=.env --exclude=data -e 'ssh -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-bot/
+        run: |
+          for attempt in 1 2 3 4; do
+            rsync -az --delete --exclude=.git --exclude=.env --exclude=data -e 'ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-bot/ && exit 0
+            sleep 5
+          done
+          exit 1
       - name: Upload configuration
         env:
           WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
@@ -36,9 +49,25 @@ jobs:
           test -n "$WHAPI_TO"
           umask 077
           if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
-          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nDRY_RUN=%s\nOLLAMA_MODEL=qwen3-vl:2b\nINTERVAL_MINUTES=30\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$dry_run" > /tmp/gangas-env
-          scp -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env
+          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nDRY_RUN=%s\nOLLAMA_MODEL=qwen3-vl:2b-instruct\nINTERVAL_MINUTES=30\nPLATFORMS=wallapop\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$dry_run" > /tmp/gangas-env
+          uploaded=0
+          for attempt in 1 2 3 4; do
+            if scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env; then uploaded=1; break; fi
+            sleep 5
+          done
           rm /tmp/gangas-env
-      - name: Start services and model
+          test "$uploaded" -eq 1
+      - name: Start visual model
         run: |
-          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build && docker compose exec -T ollama ollama pull qwen3-vl:2b && docker compose ps'
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d ollama && docker compose exec -T ollama ollama pull qwen3-vl:2b-instruct' && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Start bot
+        run: |
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build bot && docker compose ps' && exit 0
+            sleep 5
+          done
+          exit 1

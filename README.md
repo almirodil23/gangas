@@ -4,11 +4,13 @@ Primera regla: Olympus mju original de película, objetivo 35 mm f/3,5, anunciad
 
 ## Puesta en marcha
 
-1. Crea un repositorio privado en GitHub y sube esta carpeta a la rama `main`.
-2. Vincula tu WhatsApp a un canal de Whapi.Cloud. La documentación no garantiza que funcione enviar mensajes al mismo número desde el que salen: prueba primero `WHAPI_TO` con tu número, sin el signo `+` ni espacios. Si no llega, necesitarás un número emisor distinto.
-3. En **Settings → Secrets and variables → Actions** añade `WHAPI_TOKEN`, `WHAPI_TO` (por ejemplo `34600111222`), `DEPLOY_SSH_KEY` (clave privada SSH cuya clave pública ya autoriza el servidor) y `DEPLOY_KNOWN_HOSTS` (línea verificada de host SSH para `116.203.79.167:2222`). Nunca subas estas claves al repositorio.
+1. Este proyecto vive en `almirodil23/gangas`. Haz cambios en la rama `main` después de pasar las pruebas.
+2. Vincula tu WhatsApp a un canal de Whapi.Cloud. Para enviar avisos al grupo «gangas», configura `WHAPI_TO` con el ID completo que devuelve `GET /groups`, terminado en `@g.us`.
+3. En **Settings → Secrets and variables → Actions** añade `WHAPI_TOKEN`, `WHAPI_TO` (por ejemplo `120363012345678901@g.us`), `DEPLOY_SSH_KEY` (clave privada SSH cuya clave pública ya autoriza el servidor) y `DEPLOY_KNOWN_HOSTS` (línea verificada de host SSH para `116.203.79.167:2222`). Nunca subas estas claves al repositorio.
 4. Comprueba en el servidor que Docker y `docker compose` están disponibles. El despliegue usa `/opt/gangas-bot`, conserva `data/` y descarga un modelo local de ~1,9 GB; comprueba previamente RAM y espacio. El modelo puede tardar en analizar las fotografías usando CPU.
-5. Inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado. Revisa los registros del rastreo y confirma que Whapi puede enviarte mensajes desde tu propio número al chat contigo mismo. Vuelve a lanzar el flujo con `send_alerts` activado solo después de comprobarlo. No hay despliegue automático al subir cambios, para evitar envíos accidentales.
+5. Inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado. Revisa los registros del rastreo y confirma que Whapi puede enviar mensajes al grupo. Vuelve a lanzar el flujo con `send_alerts` activado solo después de comprobarlo. No hay despliegue automático al subir cambios, para evitar envíos accidentales.
+
+La acción **Prueba Wallapop y Whapi** ejecuta una búsqueda pública sin sesión y envía un único mensaje de prueba, sin tratarlo como anuncio validado. El primer intento desde GitHub Actions recibió HTTP 403 de Wallapop; Whapi aceptó la petición de prueba. La acción **Diagnóstico servidor y Wallapop** comprueba desde el servidor el acceso a la página y recursos disponibles antes de desplegar; exige que `DEPLOY_KNOWN_HOSTS` coincida con la clave pública del puerto 2222.
 
 Para generar la entrada `DEPLOY_KNOWN_HOSTS` en tu PC, ejecuta `ssh-keyscan -p 2222 116.203.79.167` y contrasta su huella con la mostrada al conectar habitualmente al servidor antes de guardarla. El valor será la línea completa que empieza con `[116.203.79.167]:2222`.
 

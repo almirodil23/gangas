@@ -64,7 +64,7 @@ jobs:
             sleep 5
           done
           exit 1
-      - name: Start bot with resilient newest-first searches
+      - name: Start bot with complete dry-run validation
         run: |
           for attempt in 1 2 3 4; do
             ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build --force-recreate bot && docker compose ps' && exit 0

@@ -2,6 +2,7 @@
 set -euo pipefail
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
+nordvpn status | grep -q '^Status: Connected' || { echo 'VPN not connected; skipping'; exit 0; }
 python3 -m venv "$workdir/venv"
 "$workdir/venv/bin/pip" -q install --no-input --disable-pip-version-check 'setuptools>=70' 'undetected-chromedriver==3.5.5'
 cat > "$workdir/probe.py" <<'PY'
@@ -13,8 +14,11 @@ driver=None
 try:
     driver=uc.Chrome(browser_executable_path='/usr/bin/google-chrome-stable',version_main=148,headless=False,use_subprocess=False)
     driver.set_page_load_timeout(30)
+    driver.get('https://es.wallapop.com/')
+    time.sleep(3)
+    print('UC home title:',driver.title[:160],flush=True)
     driver.get(url)
-    time.sleep(4)
+    time.sleep(6)
     source=driver.page_source
     links=set(re.findall(r'href=["\']([^"\']*/item/[^"\']+)["\']',source,re.I))
     print('UC page title:',driver.title[:160],flush=True)

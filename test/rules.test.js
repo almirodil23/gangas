@@ -53,6 +53,7 @@ test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{
   const flx=config.find(x=>x.id==='ddj-flx4');
   assert.equal(candidate(flx,{title:'Soporte para Pioneer DDJ-FLX4',price:30}),false);
   assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4',url:'https://es.wallapop.com/item/soporte-para-pioneer-ddj-flx4-1333112515',price:30}),false);
+  assert.equal(candidate(flx,{title:'DeckSaver para Pioneer DJ DDJ-FLX4',price:15}),false);
   assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4 con funda',price:160}),true);
 });
 test('no contabiliza una pareja de reproductores como una unidad',()=>{

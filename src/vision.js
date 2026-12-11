@@ -4,7 +4,7 @@ export function parseVerdict(value) {
   const data = JSON.parse(match[0]);
   if (!['ok','damage','unclear'].includes(data.verdict)) throw new Error('Veredicto visual inválido');
   const reason=String(data.reason || '').slice(0,200);
-  if (data.verdict === 'ok' && /\b(user manual|manual de usuario|manual|instrucciones|instruction booklet|decksaver|soporte|funda|keychain|llavero|botones|buttons|knobs|faders|cable|flightcase|protective cover|carrying case)\b/i.test(reason)) {
+  if (data.verdict === 'ok' && /\b(user manual|manual de usuario|manual|instrucciones|instruction booklet|decksaver|soporte|funda|keychain|llavero|botones|buttons|knobs|faders|piezas individuales|spare parts|cable|flight[ -]?case|protective cover|carrying case|empty boxes|cajas vacias)\b/i.test(reason)) {
     return {verdict:'unclear',reason:`Parece un accesorio: ${reason}`};
   }
   return {verdict:data.verdict,reason};

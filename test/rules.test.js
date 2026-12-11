@@ -60,6 +60,7 @@ test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{
   const xdj=config.find(x=>x.id==='xdj-700');
   assert.equal(candidate(xdj,{title:'Flight Case Pioneer XDJ-700',price:200}),false);
   assert.equal(candidate(xdj,{title:'Pioneer DJ XDJ-700 (dos cajas)',price:10}),false);
+  assert.equal(candidate(xdj,{title:'Thon Case para Pioneer XDJ-700',price:75}),false);
   assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4 con funda',price:160}),true);
 });
 test('no contabiliza una pareja de reproductores como una unidad',()=>{

@@ -11,6 +11,10 @@ test('límite estricto y modelos distintos',()=>{
   assert.equal(candidate(item,{title:'Olympus mju Zoom',description:'',price:30}),false);
 });
 test('descarta anuncio no probado',()=>assert.equal(assessText({title:'Olympus MJU',description:'Cámara sin probar desde hace muchos años'}).status,'reject'));
+test('descarta afirmaciones de funcionamiento incierto',()=>{
+  assert.equal(assessText({title:'Olympus MJU',description:'No sé si funciona, no la he usado'}).status,'reject');
+  assert.equal(assessText({title:'Pioneer CDJ-350',description:'Desconozco si funciona correctamente'}).status,'reject');
+});
 test('no certifica funcionamiento con descripción escasa',()=>assert.equal(assessText({title:'Olympus MJU',description:'Bonita'}).status,'review'));
 test('precio europeo',()=>assert.equal(priceFromText('Cámara por 69,50 €'),69.5));
 test('todos los artículos tienen modelo y umbral específico',()=>{

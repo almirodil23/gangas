@@ -19,7 +19,7 @@ jobs:
       - name: Inspect VPN and outbound route
         run: |
           for attempt in 1 2 3; do
-            ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'if command -v nordvpn >/dev/null; then nordvpn status; else echo "NordVPN CLI absent"; fi; printf "Outbound IPv4: "; curl -4 -fsS --max-time 8 https://api.ipify.org; echo' && exit 0
+            ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'if command -v nordvpn >/dev/null; then nordvpn status; nordvpn settings; if nordvpn account >/dev/null 2>&1; then echo "NordVPN account: authenticated"; else echo "NordVPN account: login required"; fi; else echo "NordVPN CLI absent"; fi; printf "Outbound IPv4: "; curl -4 -fsS --max-time 8 https://api.ipify.org; echo' && exit 0
             sleep 5
           done
           exit 1

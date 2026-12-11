@@ -16,7 +16,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
-      - name: Inspect player and mixer scan after safeguards
+      - name: Inspect later devices after safeguards
         run: |
           for attempt in 1 2 3 4; do
             ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose ps && docker compose logs --tail=100 bot && docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" && free -h' && exit 0

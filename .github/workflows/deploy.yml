@@ -1,4 +1,4 @@
-name: Deploy corrected filters
+name: Deploy
 on:
   push:
     paths: ['.github/workflows/deploy.yml']

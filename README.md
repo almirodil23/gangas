@@ -6,7 +6,7 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 
 - Whapi aceptó un mensaje de prueba y llegó al grupo.
 - Con NordVPN conectado en el servidor, el contenedor consulta las búsquedas y fichas públicas de Wallapop con Chromium visible sobre Xvfb. Sin VPN, el servidor recibe HTTP 403.
-- El bot está desplegado en `/opt/gangas-bot` en modo `DRY_RUN=true`: analiza descripción y fotos con Ollama pero no manda avisos todavía. Se han descartado anuncios averiados, accesorios, cajas vacías y parejas de reproductores. La clasificación visual es falible, así que los ejemplos reales se revisan antes de activar alertas.
+- El bot está desplegado en `/opt/gangas-bot`: analiza descripción y fotos con Ollama y envía como máximo un aviso real por ciclo. Se han descartado anuncios averiados, accesorios, cajas vacías y parejas de reproductores. La clasificación visual es falible, así que los ejemplos reales se revisan antes de activar alertas.
 - La identidad SSH del servidor y una clave exclusiva de despliegue fueron comprobadas. El despliegue se controla con GitHub Actions y la activación de mensajes reales requiere `send_alerts=true`.
 
 ## Puesta en marcha
@@ -16,7 +16,7 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 3. En **Settings → Secrets and variables → Actions** añade `WHAPI_TOKEN`, `WHAPI_TO` (ID real del grupo terminado en `@g.us`) y `DEPLOY_SSH_KEY` (clave privada dedicada sin contraseña, cuya pública está autorizada en el servidor). La clave pública ED25519 del servidor está fijada en los flujos tras comprobar su huella desde una conexión ya confiable. No subas secretos al repositorio.
 4. Conecta NordVPN en el servidor y comprueba `nordvpn status`. El bot usa la red aislada de Docker, que en este servidor sale por la VPN; si la VPN se desconecta, las búsquedas fallarán hasta restablecerla. El flujo de despliegue no cambia la conexión VPN del servidor.
 5. El despliegue usa `/opt/gangas-bot`, conserva `data/` y descarga el modelo local `qwen3-vl:2b-instruct` de ~1,9 GB. El servicio Ollama tiene límite de 4 GiB; la inspección por CPU puede tardar.
-6. El flujo **Deploy** despliega con `DRY_RUN=true` cuando se modifica su propio archivo. Para volver a desplegar, inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado. Activa `send_alerts` solo tras comprobar resultados y fotos. Los cambios ordinarios de código no hacen despliegue automático.
+6. El flujo **Deploy** despliega con avisos reales al modificar su propio archivo. Para una prueba sin envíos, inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado; para activarlos de nuevo, márcalo. Los cambios ordinarios de código no hacen despliegue automático.
 
 La acción **Prueba Wallapop y Whapi** es manual y envía un único mensaje de prueba, sin tratarlo como anuncio validado. La acción **Diagnóstico servidor y Wallapop** comprueba el acceso desde el servidor sin instalar el bot.
 

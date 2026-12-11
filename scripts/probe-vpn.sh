@@ -17,7 +17,7 @@ import undetected_chromedriver as uc
 url='https://es.wallapop.com/search?max_sale_price=75&keywords=olympus%20mju%20ii&order_by=most_relevance'
 driver=None
 try:
-    driver=uc.Chrome(browser_executable_path='/usr/bin/google-chrome-stable',version_main=148,headless=True,use_subprocess=False)
+    driver=uc.Chrome(browser_executable_path='/usr/bin/google-chrome-stable',version_main=148,headless=False,use_subprocess=False)
     driver.set_page_load_timeout(30)
     driver.get(url)
     time.sleep(4)
@@ -39,4 +39,4 @@ curl -4 -fsS --max-time 10 https://api.ipify.org
 echo
 printf 'VPN Wallapop status: '
 curl -4 -L -sS -o /dev/null -w '%{http_code}\n' --max-time 15 'https://es.wallapop.com/search?max_sale_price=75&keywords=olympus%20mju%20ii&order_by=most_relevance'
-timeout --kill-after=5s 65s runuser -u nobody -- env HOME="$workdir" "$workdir/venv/bin/python" "$workdir/probe.py"
+timeout --kill-after=5s 65s runuser -u nobody -- env HOME="$workdir" xvfb-run -a "$workdir/venv/bin/python" "$workdir/probe.py"

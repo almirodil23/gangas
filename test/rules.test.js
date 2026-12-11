@@ -56,6 +56,7 @@ test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{
   assert.equal(candidate(flx,{title:'DeckSaver para Pioneer DJ DDJ-FLX4',price:15}),false);
   const cdj=config.find(x=>x.id==='cdj-350');
   assert.equal(candidate(cdj,{title:'Instrucciones Pioneer CDJ-350',price:8}),false);
+  assert.equal(candidate(cdj,{title:'Botones Pioneer CDJ-350: Play & Cue',price:8}),false);
   assert.equal(candidate(flx,{title:'Pioneer DDJ-FLX4 con funda',price:160}),true);
 });
 test('no contabiliza una pareja de reproductores como una unidad',()=>{

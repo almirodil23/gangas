@@ -6,4 +6,4 @@ COPY src ./src
 COPY config ./config
 RUN mkdir -p /app/data && chown -R pwuser:pwuser /app
 USER pwuser
-CMD ["node","src/main.js"]
+CMD ["xvfb-run","-a","node","src/main.js"]

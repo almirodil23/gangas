@@ -50,7 +50,7 @@ async function cycle() {
           if (previous[key]?.alerted && listing.price >= previous[key].price) continue;
           if (!candidate(item,listing)) continue;
           const text = assessText(listing);
-          console.log(`Candidato ${listing.price} €: ${url} · texto ${text.status}`);
+          console.log(`Candidato «${listing.title}» ${listing.price} €: ${url} · texto ${text.status}`);
           if (text.status === 'reject') continue;
           const vision = await inspectImages(listing,{url:process.env.OLLAMA_URL,model:process.env.OLLAMA_MODEL,label:item.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.

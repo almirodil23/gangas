@@ -6,7 +6,7 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 
 - Whapi aceptó un mensaje de prueba y llegó al grupo.
 - Con NordVPN conectado en el servidor, el contenedor consulta las búsquedas y fichas públicas de Wallapop con Chromium visible sobre Xvfb. Sin VPN, el servidor recibe HTTP 403.
-- El bot está desplegado en `/opt/gangas-bot`: analiza descripción y fotos con Ollama y envía como máximo un aviso real por ciclo. Se han descartado anuncios averiados, accesorios, cajas vacías y parejas de reproductores. La clasificación visual es falible, así que los ejemplos reales se revisan antes de activar alertas.
+- El bot está desplegado en `/opt/gangas-bot`: analiza descripción y fotos con Ollama y envía como máximo un aviso real por ciclo. El 11/12/2026 Whapi aceptó la primera alerta de una Xone:22 por 135 € y el bot la registró en `data/state.json`. El estado de entrega final se consulta en el grupo de WhatsApp. Se han descartado anuncios averiados, accesorios, cajas vacías y parejas de reproductores. La clasificación visual es falible, así que los ejemplos reales se revisan antes de activar alertas.
 - La identidad SSH del servidor y una clave exclusiva de despliegue fueron comprobadas. El despliegue se controla con GitHub Actions y la activación de mensajes reales requiere `send_alerts=true`.
 
 ## Puesta en marcha

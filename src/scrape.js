@@ -30,6 +30,20 @@ export async function detail(browser, platform, url) {
     if (!response || response.status() >= 400) throw new Error(`Anuncio HTTP ${response?.status() ?? 'sin respuesta'}`);
     await page.waitForTimeout(1200);
     const fields = await page.evaluate(() => {
+      const next = document.querySelector('#__NEXT_DATA__');
+      if (next && location.hostname.endsWith('wallapop.com')) {
+        try {
+          const item = JSON.parse(next.textContent).props?.pageProps?.item;
+          if (item?.title && item?.price?.cash?.amount) {
+            return {
+              title: item.title.original || item.title.translated || '',
+              description: item.description?.original || item.description?.translated || '',
+              price: item.price.cash.amount,
+              images: (item.images || []).map(image => image.urls?.big || image.urls?.medium).filter(Boolean).slice(0,5)
+            };
+          }
+        } catch { /* En caso de cambio de formato, usar metadatos de la página. */ }
+      }
       const meta = (key) => document.querySelector(`meta[property="${key}"],meta[name="${key}"]`)?.content || '';
       const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap(s => {try { const x=JSON.parse(s.textContent); return Array.isArray(x)?x:[x];} catch {return [];} });
       const product = ld.flatMap(x => x['@graph'] || [x]).find(x => /Product/i.test(String(x['@type'] || ''))) || {};

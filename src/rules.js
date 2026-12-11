@@ -8,6 +8,7 @@ export function candidate(item, listing) {
   if (!Number.isFinite(listing.price) || listing.price >= item.maxPrice || listing.price <= 0) return false;
   if (item.singleOnly && /\b(pareja|pair|pack|lote|duo|dos\s+unidades|two\s+units|2\s*(?:x|unidades|uds?|cdj|xdj|players?|reproductores))\b/.test(combined)) return false;
   if (item.id.startsWith('olympus-mju-')) {
+    if (/\b(funda|llavero|estuche|manual|caja\s+vacia|correa|accesorio|carcasa|keychain|case\s+only|bag\s+only)\b/.test(title)) return false;
     if (/\b(zoom|digital|digitale|digitales|stylus\s+zoom|mju\s*(?:iii|iv|3|4))\b/.test(title)) return false;
     if (item.id === 'olympus-mju-i') {
       return /\b(olympus|stylus|mju)\b/.test(combined) &&
@@ -30,12 +31,12 @@ export function candidate(item, listing) {
   return Boolean(patterns[item.id]?.test(title));
 }
 
-const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|para\s+(?:reparar|piezas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
+const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
 
 export function assessText(listing) {
   const text = normalize(`${listing.title}. ${listing.description || ''}`);
-  if (!listing.description || listing.description.length < 20) return {status:'review',reason:'Descripción insuficiente para confirmar funcionamiento'};
   if (damage.test(text)) return {status:'reject',reason:'La descripción menciona avería, defecto o falta de pruebas'};
+  if (!listing.description || listing.description.length < 20) return {status:'review',reason:'Descripción insuficiente para confirmar funcionamiento'};
   if (!/\b(funciona|funcionando|probada|probado|tested|working|works|fonctionne|perfecto\s+estado|buen\s+estado)\b/.test(text)) {
     return {status:'review',reason:'No confirma que funcione'};
   }

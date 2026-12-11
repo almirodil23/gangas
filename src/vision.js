@@ -12,6 +12,7 @@ export async function inspectImages(listing, options = {}) {
   }).slice(0,3);
   if (!urls.length) return {verdict:'unclear',reason:'Sin fotos accesibles'};
   const images=[];
+  let downloadError='';
   for (const url of urls) {
     try {
       const response = await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error'});
@@ -26,9 +27,9 @@ export async function inspectImages(listing, options = {}) {
       }
       const buffer = Buffer.concat(parts);
       if (buffer.length <= 5_000_000) images.push(buffer.toString('base64'));
-    } catch { /* Una foto inaccesible no confirma su estado. */ }
+    } catch (error) {downloadError=String(error.cause?.code || error.message).slice(0,80);}
   }
-  if (!images.length) return {verdict:'unclear',reason:'No se pudieron leer las fotos'};
+  if (!images.length) return {verdict:'unclear',reason:`No se pudieron leer las fotos${downloadError ? `: ${downloadError}` : ''}`};
   try {
     const response = await fetch(`${options.url || 'http://localhost:11434'}/api/chat`,{
       method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(120000),

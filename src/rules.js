@@ -9,6 +9,7 @@ export function candidate(item, listing) {
   if (item.singleOnly && /\b(pareja|pair|pack|lote|duo|dos\s+unidades|two\s+units|2\s*(?:x|unidades|uds?|cdj|xdj|players?|reproductores))\b/.test(combined)) return false;
   if (item.id.startsWith('olympus-mju-')) {
     if (/\b(funda|llavero|estuche|manual|caja\s+vacia|correa|accesorio|carcasa|keychain|case\s+only|bag\s+only)\b/.test(title)) return false;
+    if (/(?:^|[/-])(?:funda|llavero|estuche|manual|keychain|case-only)(?:[-/]|$)/.test(normalize(listing.url || ''))) return false;
     if (/\b(zoom|digital|digitale|digitales|stylus\s+zoom|mju\s*(?:iii|iv|3|4))\b/.test(title)) return false;
     if (item.id === 'olympus-mju-i') {
       return /\b(olympus|stylus|mju)\b/.test(combined) &&

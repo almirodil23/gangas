@@ -1,0 +1,21 @@
+name: Diagnóstico Chrome en servidor
+on:
+  push:
+    paths: ['.github/workflows/probe-browser.yml']
+  workflow_dispatch:
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
+      - name: Open public search with Chrome without login
+        run: ssh -o BatchMode=yes -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'bash -s' < scripts/probe-browser.sh

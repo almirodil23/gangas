@@ -37,7 +37,7 @@ export function candidate(item, listing) {
   return Boolean(patterns[item.id]?.test(title));
 }
 
-const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
+const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|(?:no\s+se|desconozco)\s+si\s+funciona|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion)\b/;
 
 export function assessText(listing) {
   const text = normalize(`${listing.title}. ${listing.description || ''}`);

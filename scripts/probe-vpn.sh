@@ -22,7 +22,7 @@ try:
     driver.get(url)
     time.sleep(4)
     html=driver.page_source
-    links=set(re.findall(r'href=["\\']([^"\\']*/item/[^"\\']+)["\\']',html,re.I))
+    links=set(re.findall(r'href="([^"]*/item/[^"]+)"',html,re.I))
     print('VPN UC title:',driver.title[:160],flush=True)
     print('VPN UC DOM bytes:',len(html),'item links:',len(links),flush=True)
 except Exception as error:

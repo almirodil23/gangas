@@ -6,9 +6,10 @@ export function candidate(item, listing) {
   const title = normalize(listing.title);
   const combined = normalize(`${listing.title} ${listing.description || ''}`);
   if (!Number.isFinite(listing.price) || listing.price >= item.maxPrice || listing.price <= 0) return false;
-  const accessory = /^(?:soporte|funda|llavero|estuche|manual|instrucciones|botones|boton|pomos|knobs?|faders?|carcasa|placa|cable|cargador|adaptador|fuente|bolsa|pegatina|repuesto|recambio|decksaver|tapa|protector|cover|flightcase|maleta|keychain|case-only|stand-for)(?:\b|-)/;
+  const accessory = /^(?:soporte|funda|llavero|estuche|manual|instrucciones|botones|boton|pomos|knobs?|faders?|carcasa|placa|cable|cargador|adaptador|fuente|bolsa|pegatina|repuesto|recambio|decksaver|tapa|protector|cover|flight[ -]?case|maleta|keychain|case-only|stand-for)(?:\b|-)/;
   const slug = normalize(listing.url || '').split('/item/')[1] || '';
   if (accessory.test(title) || accessory.test(slug)) return false;
+  if (/\b(?:dos\s+cajas|cajas?\s+vaci[ao]s?|solo\s+cajas?|empty\s+box(?:es)?|packaging\s+only)\b/.test(title.replace(/-/g,' ')) || /(?:^|-)dos-cajas(?:-|$)/.test(slug)) return false;
   if (item.singleOnly && /\b(pareja|pair|pack|lote|duo|dos\s+unidades|two\s+units|2\s*(?:x|unidades|uds?|cdj|xdj|players?|reproductores))\b/.test(combined)) return false;
   if (item.id.startsWith('olympus-mju-')) {
     if (/\b(funda|llavero|estuche|manual|caja\s+vacia|correa|accesorio|carcasa|keychain|case\s+only|bag\s+only)\b/.test(title)) return false;

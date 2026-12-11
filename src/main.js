@@ -9,6 +9,8 @@ const storePath = new URL('../data/state.json',import.meta.url);
 const dryRun = process.env.DRY_RUN !== 'false';
 const interval = Math.max(15,Number(process.env.INTERVAL_MINUTES || 30));
 const platforms = (process.env.PLATFORMS || 'wallapop').split(',').map(p=>p.trim()).filter(p=>['wallapop','vinted'].includes(p));
+const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.trim()).filter(Boolean));
+const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
 let running = false;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
@@ -25,14 +27,24 @@ async function cycle() {
   if (running) return;
   running=true;
   const previous = await state();
-  const browser = await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
+  let browser;
   try {
-    for (const item of config) for (const platform of platforms) for (const query of item.queries) {
+    browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
+    const context = await browser.newContext({locale:'es-ES'});
+    if (platforms.includes('wallapop')) {
+      const page = await context.newPage();
+      try {
+        const response = await page.goto('https://es.wallapop.com/', {waitUntil:'domcontentloaded',timeout:45000});
+        if (!response || response.status() >= 400) throw new Error(`Portada Wallapop HTTP ${response?.status() ?? 'sin respuesta'}; comprueba NordVPN`);
+        await page.waitForTimeout(3000);
+      } finally {await page.close();}
+    }
+    for (const item of items) for (const platform of platforms) for (const query of item.queries) {
       let links;
-      try {links = await search(browser,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
+      try {links = await search(context,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
       for (const url of links) {
         try {
-          const listing = await detail(browser,platform,url);
+          const listing = await detail(context,platform,url);
           const key = `${item.id}:${platform}:${new URL(url).pathname}`;
           if (previous[key]?.alerted && listing.price >= previous[key].price) continue;
           if (!candidate(item,listing)) continue;
@@ -46,7 +58,7 @@ async function cycle() {
         } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
       }
     }
-  } finally {await browser.close();running=false;}
+  } finally {await browser?.close();running=false;}
 }
 
 await cycle().catch(e=>console.error('Ciclo:',e));

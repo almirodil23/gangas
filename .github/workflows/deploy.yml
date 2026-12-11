@@ -49,7 +49,7 @@ jobs:
           test -n "$WHAPI_TO"
           umask 077
           if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
-          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nDRY_RUN=%s\nOLLAMA_MODEL=qwen3-vl:2b-instruct\nINTERVAL_MINUTES=30\nPLATFORMS=wallapop\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$dry_run" > /tmp/gangas-env
+          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nDRY_RUN=%s\nOLLAMA_MODEL=qwen3-vl:2b-instruct\nINTERVAL_MINUTES=30\nALERT_LIMIT=1\nPLATFORMS=wallapop\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$dry_run" > /tmp/gangas-env
           uploaded=0
           for attempt in 1 2 3 4; do
             if scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env; then uploaded=1; break; fi

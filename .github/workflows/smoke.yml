@@ -1,0 +1,25 @@
+name: Prueba Wallapop y Whapi
+on:
+  push:
+    paths:
+      - '.github/workflows/smoke.yml'
+      - 'src/smoke.js'
+      - 'src/scrape.js'
+      - 'src/rules.js'
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Scrape sin sesión y prueba de envío
+        env:
+          WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
+          WHAPI_TO: ${{ secrets.WHAPI_TO }}
+        run: node src/smoke.js

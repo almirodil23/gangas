@@ -6,7 +6,7 @@ export function candidate(item, listing) {
   const title = normalize(listing.title);
   const combined = normalize(`${listing.title} ${listing.description || ''}`);
   if (!Number.isFinite(listing.price) || listing.price >= item.maxPrice || listing.price <= 0) return false;
-  const accessory = /^(?:soporte|funda|llavero|estuche|manual|bolsa|pegatina|repuesto|recambio|keychain|case-only|stand-for)(?:\b|-)/;
+  const accessory = /^(?:soporte|funda|llavero|estuche|manual|bolsa|pegatina|repuesto|recambio|decksaver|tapa|protector|cover|flightcase|maleta|keychain|case-only|stand-for)(?:\b|-)/;
   const slug = normalize(listing.url || '').split('/item/')[1] || '';
   if (accessory.test(title) || accessory.test(slug)) return false;
   if (item.singleOnly && /\b(pareja|pair|pack|lote|duo|dos\s+unidades|two\s+units|2\s*(?:x|unidades|uds?|cdj|xdj|players?|reproductores))\b/.test(combined)) return false;

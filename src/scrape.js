@@ -1,21 +1,21 @@
 import {priceFromText} from './rules.js';
 
 const platforms = {
-  wallapop: q => `https://es.wallapop.com/app/search?keywords=${encodeURIComponent(q)}&order_by=newest`,
-  vinted: q => `https://www.vinted.es/catalog?search_text=${encodeURIComponent(q)}&order=newest_first`,
+  wallapop: (q,maxPrice) => `https://es.wallapop.com/search?max_sale_price=${encodeURIComponent(maxPrice)}&keywords=${encodeURIComponent(q)}&order_by=most_relevance`,
+  vinted: (q,maxPrice) => `https://www.vinted.es/catalog?search_text=${encodeURIComponent(q)}&price_to=${encodeURIComponent(maxPrice)}&order=newest_first`,
 };
 const allowed = {wallapop:['es.wallapop.com'],vinted:['www.vinted.es']};
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function search(browser, platform, query) {
+export async function search(browser, platform, query, maxPrice = 75) {
   const page = await browser.newPage();
   try {
-    const response = await page.goto(platforms[platform](query), {waitUntil:'domcontentloaded',timeout:45000});
+    const response = await page.goto(platforms[platform](query,maxPrice), {waitUntil:'domcontentloaded',timeout:45000});
     if (!response || response.status() >= 400) throw new Error(`${platform}: HTTP ${response?.status() ?? 'sin respuesta'}`);
     await page.waitForTimeout(4500);
     const links = await page.locator('a[href]').evaluateAll((anchors, p) => {
       const rx = p === 'vinted' ? /\/items\/\d+/ : /\/item\/[^/?]+-\d+/;
-      return [...new Set(anchors.map(a => a.href).filter(h => rx.test(new URL(h).pathname)))].slice(0,40);
+      return [...new Set(anchors.map(a => a.href).filter(h => rx.test(new URL(h).pathname)))].slice(0,12);
     }, platform);
     if (!links.length) throw new Error(`${platform}: no se encontraron anuncios (revisar estructura, bloqueo o resultados)`);
     return links.filter(h => allowed[platform].includes(new URL(h).hostname));

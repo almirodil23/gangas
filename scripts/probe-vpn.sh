@@ -25,6 +25,8 @@ try:
     links=set(re.findall(r'href="([^"]*/item/[^"]+)"',html,re.I))
     print('VPN UC title:',driver.title[:160],flush=True)
     print('VPN UC DOM bytes:',len(html),'item links:',len(links),flush=True)
+    print('VPN UC URL:',driver.current_url,flush=True)
+    print('VPN UC body:',driver.find_element('tag name','body').text[:400].replace('\\n',' '),flush=True)
 except Exception as error:
     print('VPN UC error:',type(error).__name__,str(error)[:250],flush=True)
 finally:

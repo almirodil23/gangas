@@ -19,7 +19,7 @@ jobs:
       - name: Inspect post-vision progress
         run: |
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose ps && docker compose logs --tail=250 bot && docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" && free -h' && exit 0
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && grep '^DRY_RUN=' .env && docker compose ps && docker compose logs --tail=250 bot && test -f data/state.json && cat data/state.json && docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" && free -h' && exit 0
             sleep 5
           done
           exit 1

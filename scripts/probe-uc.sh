@@ -23,6 +23,12 @@ try:
     links=set(re.findall(r'href=["\']([^"\']*/item/[^"\']+)["\']',source,re.I))
     print('UC page title:',driver.title[:160],flush=True)
     print('UC DOM bytes:',len(source),'item links:',len(links),flush=True)
+    if links:
+        first=sorted(links)[0]
+        driver.get('https://es.wallapop.com'+first if first.startswith('/') else first)
+        time.sleep(3)
+        print('UC detail title:',driver.title[:160],flush=True)
+        print('UC detail JSON:',bool(driver.execute_script("return document.querySelector('#__NEXT_DATA__')")),flush=True)
 except Exception as error:
     print('UC diagnostic error:',type(error).__name__,str(error)[:350],flush=True)
 finally:

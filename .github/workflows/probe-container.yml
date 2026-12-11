@@ -19,8 +19,15 @@ jobs:
           printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
       - name: Upload source to isolated probe directory
         run: |
-          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'mkdir -p /opt/gangas-probe'
-          rsync -az --delete --exclude=.git --exclude=data --exclude=.env -e 'ssh -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-probe/
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'mkdir -p /opt/gangas-probe' && break
+            sleep 5
+          done
+          for attempt in 1 2 3 4; do
+            rsync -az --delete --exclude=.git --exclude=data --exclude=.env -e 'ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-probe/ && exit 0
+            sleep 5
+          done
+          exit 1
       - name: Inspect extracted listing titles without notification secrets
         run: |
           ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'set -e; nordvpn status | grep -q "^Status: Connected"; cd /opt/gangas-probe; docker build -t gangas-probe .; timeout --kill-after=5s 240s docker run --rm --init --shm-size=512m --memory=2g -e ONCE=true -e DRY_RUN=true -e PLATFORMS=wallapop -e ITEM_IDS=olympus-mju-ii gangas-probe'

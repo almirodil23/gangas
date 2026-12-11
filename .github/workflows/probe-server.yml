@@ -1,0 +1,24 @@
+name: Diagnóstico servidor y Wallapop
+on:
+  push:
+    paths: ['.github/workflows/probe-server.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$DEPLOY_KEY"
+          test -n "$KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Check host resources and public search
+        run: |
+          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'free -h; df -h /; command -v docker; docker compose version; curl -sS -L --max-time 20 -o /dev/null -w "Wallapop HTTP %{http_code}\n" "https://es.wallapop.com/app/search?keywords=olympus%20mju%201&order_by=newest"'

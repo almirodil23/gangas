@@ -28,7 +28,7 @@ jobs:
       - name: Prepare remote directory
         run: |
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nordvpn status | grep -q "^Status: Connected" && mkdir -p /opt/gangas-bot/data && chown 1000:1000 /opt/gangas-bot/data && chmod 700 /opt/gangas-bot/data' && exit 0
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nordvpn status | grep -q "^Status: Connected" && mkdir -p /opt/gangas-bot/data && chown -R 1001:1001 /opt/gangas-bot/data && chmod 700 /opt/gangas-bot/data' && exit 0
             sleep 5
           done
           exit 1
@@ -67,7 +67,7 @@ jobs:
       - name: Start bot
         run: |
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build bot && docker compose ps' && exit 0
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build --force-recreate bot && docker compose ps' && exit 0
             sleep 5
           done
           exit 1

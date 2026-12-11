@@ -42,6 +42,7 @@ async function cycle() {
     for (const item of items) for (const platform of platforms) for (const query of item.queries) {
       let links;
       try {links = await search(context,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
+      console.log(`${item.id} ${platform} «${query}»: ${links.length} anuncios encontrados`);
       for (const url of links) {
         try {
           const listing = await detail(context,platform,url);
@@ -49,6 +50,7 @@ async function cycle() {
           if (previous[key]?.alerted && listing.price >= previous[key].price) continue;
           if (!candidate(item,listing)) continue;
           const text = assessText(listing);
+          console.log(`Candidato ${listing.price} €: ${url} · texto ${text.status}`);
           if (text.status === 'reject') continue;
           const vision = await inspectImages(listing,{url:process.env.OLLAMA_URL,model:process.env.OLLAMA_MODEL,label:item.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.

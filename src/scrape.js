@@ -10,8 +10,16 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function search(browser, platform, query, maxPrice = 75) {
   const page = await browser.newPage();
   try {
-    const response = await page.goto(platforms[platform](query,maxPrice), {waitUntil:'domcontentloaded',timeout:45000});
-    if (!response || response.status() >= 400) throw new Error(`${platform}: HTTP ${response?.status() ?? 'sin respuesta'}`);
+    for (let attempt=1; attempt<=2; attempt++) {
+      try {
+        const response = await page.goto(platforms[platform](query,maxPrice), {waitUntil:'domcontentloaded',timeout:45000});
+        if (!response || response.status() >= 400) throw new Error(`${platform}: HTTP ${response?.status() ?? 'sin respuesta'}`);
+        break;
+      } catch (error) {
+        if (attempt === 2) throw error;
+        await page.waitForTimeout(3000);
+      }
+    }
     await page.waitForTimeout(4500);
     const links = await page.locator('a[href]').evaluateAll((anchors, p) => {
       const rx = p === 'vinted' ? /\/items\/\d+/ : /\/item\/[^/?]+-\d+/;

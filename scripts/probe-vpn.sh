@@ -21,6 +21,24 @@ try:
     driver.set_page_load_timeout(30)
     driver.get(url)
     time.sleep(4)
+    clicked=False
+    for frame in driver.find_elements('tag name','iframe'):
+        driver.switch_to.frame(frame)
+        for button in driver.find_elements('tag name','button'):
+            if 'accept' in button.text.lower() or 'aceptar' in button.text.lower():
+                try:
+                    button.click()
+                    clicked=True
+                    break
+                except Exception:
+                    pass
+        driver.switch_to.default_content()
+        if clicked: break
+    print('VPN cookie consent clicked:',clicked,flush=True)
+    if clicked:
+        time.sleep(2)
+        driver.refresh()
+        time.sleep(5)
     html=driver.page_source
     links=set(re.findall(r'href="([^"]*/item/[^"]+)"',html,re.I))
     print('VPN UC title:',driver.title[:160],flush=True)

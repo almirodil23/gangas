@@ -69,7 +69,7 @@ async function cycle() {
           if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);continue;}
           await notify(listing,item,text,vision);
           if (!dryRun) {previous[key]={price:listing.price,alerted:true,at:new Date().toISOString()};await save(previous);}
-          if (++sent >= alertLimit) return;
+          if (!dryRun && ++sent >= alertLimit) return;
         } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
       }
     }

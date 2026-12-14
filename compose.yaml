@@ -1,9 +1,23 @@
 services:
+  waha:
+    image: devlikeapro/waha:gows
+    restart: unless-stopped
+    env_file: ./data/waha.env
+    ports:
+      - '127.0.0.1:13000:3000'
+    volumes:
+      - waha_sessions:/app/.sessions
   bot:
     build: .
     init: true
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - .env
+      - ./data/waha.env
+    depends_on:
+      - waha
     volumes:
       - ./data:/app/data
     mem_limit: 2g
+volumes:
+  waha_sessions:

@@ -42,14 +42,14 @@ export function candidate(item, listing) {
   return Boolean(patterns[item.id]?.test(title));
 }
 
-const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|(?:no\s+se|desconozco)\s+si\s+funciona|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion|(?:teil)?defekt\w*|kaputt|nicht\s+(?:funktionsfahig|funktioniert|gepruft)|ungetestet|ersatzteile|reparaturbedurftig|en\s+panne|hors\s+service|ne\s+marche\s+pas|pour\s+pieces|non\s+teste|guast[ao]|non\s+funziona|da\s+riparare|per\s+ricambi|non\s+testat[ao]|defect|werkt\s+niet|voor\s+onderdelen)\b/;
+const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|(?:no\s+se|desconozco)\s+si\s+funciona|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|fall[ao]s?|con\s+fallos?|broken|faulty|damaged|not\s+(?:working|tested)|untested|doesn.t\s+work|for\s+parts|as\s+is|defaut|ne\s+fonctionne\s+(?:pas|plus)|non\s+fonctionnel|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion|(?:teil)?defekt\w*|kaputt|nicht\s+(?:funktionsfahig|funktioniert|gepruft)|funktioniert\s+nicht|ungetestet|ersatzteile|reparaturbedurftig|en\s+panne|hors\s+service|ne\s+marche\s+pas|pour\s+pieces|non\s+(?:teste|funzionante)|guast[ao]|non\s+funziona|da\s+riparare|per\s+ricambi|non\s+testat[ao]|defect(?:ive)?|werkt\s+niet|niet\s+werkend|voor\s+onderdelen)\b/;
 
 export function assessText(listing) {
   if (String(listing.conditionId) === '7000') return {status:'reject',reason:'El vendedor lo clasifica como artículo para piezas o sin funcionar'};
   const text = normalize(`${listing.title}. ${listing.description || ''}`);
   if (damage.test(text)) return {status:'reject',reason:'La descripción menciona avería, defecto o falta de pruebas'};
   if (!listing.description || listing.description.length < 20) return {status:'review',reason:'Descripción insuficiente para confirmar funcionamiento'};
-  if (!/\b(funciona|funcionando|probada|probado|tested|working|works|fonctionne|perfecto\s+estado|buen\s+estado)\b/.test(text)) {
+  if (!/\b(funciona|funcionando|probada|probado|tested|working|works|fonctionne|fonctionnel|funktioniert|getestet|gepruft|funziona|funzionante|testat[ao]|werkend)\b/.test(text)) {
     return {status:'review',reason:'No confirma que funcione'};
   }
   return {status:'pass',reason:'El vendedor afirma que funciona; comprobación pendiente'};

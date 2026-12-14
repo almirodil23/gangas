@@ -1,7 +1,5 @@
 name: Diagnosticar búsquedas
 on:
-  push:
-    paths: [.github/workflows/diagnose-search.yml]
   workflow_dispatch:
 jobs:
   diagnose:

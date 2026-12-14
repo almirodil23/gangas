@@ -9,13 +9,13 @@ import {searchEbay,detailEbay,ebayCredentials,ebayMarketplaces} from './ebay.js'
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
 const dryRun = process.env.DRY_RUN !== 'false';
-const interval = Math.max(15,Number(process.env.INTERVAL_MINUTES || 30));
+const interval = Math.max(10,Number(process.env.INTERVAL_MINUTES || 10));
 const platforms = (process.env.PLATFORMS || 'wallapop').split(',').map(p=>p.trim()).filter(p=>['wallapop','vinted','ebay'].includes(p));
 const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.trim()).filter(Boolean));
 const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
 const alertLimit = Math.max(1,Number(process.env.ALERT_LIMIT || 3));
 let running = false;
-let lastEbayScan = 0;
+let ebayMarketIndex = 0;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
 async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); const temp=new URL('../data/state.json.tmp',import.meta.url); await writeFile(temp,JSON.stringify(s,null,2)); await rename(temp,storePath);}
@@ -31,10 +31,13 @@ async function cycle() {
   running=true;
   let browser;
   let reviewed=0, skipped=0;
+  const counts=Object.fromEntries(platforms.map(platform=>[platform,{found:0,reviewed:0,skipped:0,candidates:0,alerts:0,errors:0}]));
   try {
     const previous = await state();
-    const scanEbay = Date.now() - lastEbayScan >= 2 * 60 * 60_000;
-    if (platforms.includes('ebay') && scanEbay) lastEbayScan = Date.now();
+    const markets = ebayMarketplaces();
+    // ES en cada ciclo; un segundo mercado europeo rota para respetar la cuota diaria.
+    const ebayMarkets = markets.length < 2 ? markets : [markets[0], markets[1 + ebayMarketIndex++ % (markets.length - 1)]];
+    let ebayDetails = 0;
     const seen = new Set();
     let sent = 0;
     if (!dryRun) for (const [key, record] of Object.entries(previous)) {
@@ -59,29 +62,34 @@ async function cycle() {
         } finally {await page.close();}
       }
     }
-    for (const item of items) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? (scanEbay ? ebayMarketplaces() : []) : [''])) {
+    for (const item of items) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? ebayMarkets : [''])) {
       let results;
       try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials(),marketplace) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
-      catch(e) {console.error(e.message);continue;}
+      catch(e) {counts[platform].errors++; console.error(e.message);continue;}
+      counts[platform].found+=results.length;
       console.log(`${item.id} ${platform} ${marketplace} «${query}»: ${results.length} anuncios encontrados`);
       for (const result of results) {
         const {url} = result;
         const key = listingKey(platform,url);
-        if (seen.has(key) || wasReviewed(previous,platform,url)) {skipped++;continue;}
+        if (seen.has(key) || wasReviewed(previous,platform,url)) {skipped++;counts[platform].skipped++;continue;}
         seen.add(key);
         try {
           // La búsqueda de eBay ya trae título y precio: no pedir detalles para artículos claramente ajenos.
           const maybeMatch = platform !== 'ebay' || candidate(item,result) ||
             item.id === 'olympus-mju-i' && /\b(?:mju|stylus)\b/i.test(result.title);
+          if (platform === 'ebay' && maybeMatch && ebayDetails >= 10) continue;
+          if (platform === 'ebay' && maybeMatch) ebayDetails++;
           const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(context,platform,url);
           const record={reviewed:true,itemId:item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
           previous[key]=record;
           reviewed++;
+          counts[platform].reviewed++;
           if (!candidate(item,listing)) {await save(previous);continue;}
+          counts[platform].candidates++;
           const text = assessText(listing);
           record.status=text.status;
           console.log(`Candidato «${listing.title}» ${listing.price} €: ${url} · texto ${text.status}`);
-          if (text.status === 'reject') {await save(previous);continue;}
+          if (text.status !== 'pass') {await save(previous);continue;}
           const vision = await inspectImages(listing,{apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL,label:item.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.
           record.status=vision.verdict;
@@ -92,15 +100,15 @@ async function cycle() {
           else {
             record.pendingMessage=body;
             if (sent < alertLimit) {
-              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;console.log(`Whapi aceptó aviso: ${url}`);}
+              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;counts[platform].alerts++;console.log(`Whapi aceptó aviso: ${url}`);}
               catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
             }
           }
           await save(previous);
-        } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
+        } catch(e) {counts[platform].errors++;console.error(`${platform} ${url}: ${e.message}`);}
       }
     }
-  } finally {console.log(`Ciclo: ${reviewed} anuncios nuevos revisados, ${skipped} ya vistos omitidos`);await browser?.close();running=false;}
+  } finally {console.log(`Ciclo: ${reviewed} anuncios nuevos revisados, ${skipped} ya vistos omitidos; por plataforma: ${JSON.stringify(counts)}`);await browser?.close();running=false;}
 }
 
 await cycle().catch(e=>console.error('Ciclo:',e));

@@ -28,6 +28,7 @@ async function cycle() {
   if (running) return;
   running=true;
   let browser;
+  let reviewed=0, skipped=0;
   try {
     const previous = await state();
     const seen = new Set();
@@ -60,12 +61,13 @@ async function cycle() {
       console.log(`${item.id} ${platform} «${query}»: ${links.length} anuncios encontrados`);
       for (const url of links) {
         const key = listingKey(platform,url);
-        if (seen.has(key) || wasReviewed(previous,platform,url)) continue;
+        if (seen.has(key) || wasReviewed(previous,platform,url)) {skipped++;continue;}
         seen.add(key);
         try {
           const listing = await detail(context,platform,url);
           const record={reviewed:true,itemId:item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
           previous[key]=record;
+          reviewed++;
           if (!candidate(item,listing)) {await save(previous);continue;}
           const text = assessText(listing);
           record.status=text.status;
@@ -88,7 +90,7 @@ async function cycle() {
         } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
       }
     }
-  } finally {await browser?.close();running=false;}
+  } finally {console.log(`Ciclo: ${reviewed} anuncios nuevos revisados, ${skipped} ya vistos omitidos`);await browser?.close();running=false;}
 }
 
 await cycle().catch(e=>console.error('Ciclo:',e));

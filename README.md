@@ -1,12 +1,13 @@
 # Rastreador de gangas
 
-Rastreador de artículos usados con umbrales de precio, revisión de descripción y fotos, y aviso al grupo «gangas» mediante Whapi.Cloud. Wallapop y Vinted se han probado desde el servidor; eBay está implementado de forma experimental, pero el acceso desde el servidor devuelve HTTP 403. Nunca realiza compras ni contacta con vendedores.
+Rastreador de artículos usados con umbrales de precio, revisión de descripción y fotos, y aviso al grupo «gangas» mediante Whapi.Cloud. Wallapop y Vinted se han probado desde el servidor; eBay está implementado de forma experimental, pero el acceso desde el servidor devuelve HTTP 403 y permanece desactivado. Nunca realiza compras ni contacta con vendedores.
 
 ## Estado real
 
 - Whapi aceptó un mensaje de prueba y llegó al grupo.
 - Con NordVPN conectado en el servidor, el contenedor consulta las búsquedas y fichas públicas de Wallapop con Chromium visible sobre Xvfb. Sin VPN, el servidor recibe HTTP 403.
 - El bot está **pausado** en `/opt/gangas-bot`; tanto `bot` como `ollama` están detenidos y no hay búsquedas periódicas ni envíos activos. Cuando se reactive, analizará descripción y fotos con Ollama y enviará como máximo un aviso real por ciclo. El 11/12/2026 Whapi aceptó la primera alerta de una Xone:22 por 135 € y el bot la registró en `data/state.json`. El estado de entrega final se consulta en el grupo de WhatsApp. Se han descartado anuncios averiados, accesorios, cajas vacías y parejas de reproductores. La clasificación visual es falible, así que los ejemplos reales se revisan antes de activar alertas.
+- El barrido único de Vinted del 14/12/2026 revisó 134 fichas nuevas y omitió 45 ya vistas. Las búsquedas de eBay devolvieron HTTP 403 en todos los modelos. Una foto de Vinted se procesó con Ollama; el modelo confundió un recambio con la cámara y se añadió una regla para descartar explicaciones que mencionen accesorios.
 - La identidad SSH del servidor y una clave exclusiva de despliegue fueron comprobadas. El despliegue se controla con GitHub Actions y la activación de mensajes reales requiere `send_alerts=true`.
 
 ## Puesta en marcha
@@ -16,7 +17,7 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 3. En **Settings → Secrets and variables → Actions** añade `WHAPI_TOKEN`, `WHAPI_TO` (ID real del grupo terminado en `@g.us`) y `DEPLOY_SSH_KEY` (clave privada dedicada sin contraseña, cuya pública está autorizada en el servidor). La clave pública ED25519 del servidor está fijada en los flujos tras comprobar su huella desde una conexión ya confiable. No subas secretos al repositorio.
 4. Conecta NordVPN en el servidor y comprueba `nordvpn status`. El bot usa la red aislada de Docker, que en este servidor sale por la VPN; si la VPN se desconecta, las búsquedas fallarán hasta restablecerla. El flujo de despliegue no cambia la conexión VPN del servidor.
 5. El despliegue usa `/opt/gangas-bot`, conserva `data/` y descarga el modelo local `qwen3-vl:2b-instruct` de ~1,9 GB. El servicio Ollama tiene límite de 4 GiB; la inspección por CPU puede tardar.
-6. El flujo **Deploy** es solo manual. Para una prueba sin envíos, inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado; para reactivar avisos periódicos, márcalo. **Pausar rastreador** detiene `bot` y `ollama`. Los cambios ordinarios de código no arrancan el bot.
+6. El flujo **Deploy** es solo manual. Su configuración incluye Wallapop y Vinted; eBay queda excluido por el bloqueo. Para una prueba sin envíos, inicia **Actions → Deploy → Run workflow** con `send_alerts` desactivado; para reactivar avisos periódicos, márcalo. **Pausar rastreador** detiene `bot` y `ollama`. Los cambios ordinarios de código no arrancan el bot.
 
 La acción **Prueba Wallapop y Whapi** es manual y envía un único mensaje de prueba, sin tratarlo como anuncio validado. La acción **Diagnóstico servidor y Wallapop** comprueba el acceso desde el servidor sin instalar el bot.
 
@@ -30,4 +31,4 @@ Edita `config/items.json`. `maxPrice` es estricto: con `75` solo avisa si el pre
 
 Los enlaces se extraen de los resultados públicos ordenados por novedad y se inspeccionan individualmente. La valoración visual solo detecta defectos visibles: jamás confirma obturador, flash, reproducción, audio o funcionamiento eléctrico. Si no hay fotos o el análisis es incierto, el bot no avisa. La descripción sin afirmación de funcionamiento se marca en el aviso. El precio no incluye gastos de envío ni protección al comprador.
 
-Para una prueba única sin enviar mensajes ni dejar el bot activo, ejecuta el flujo **Prueba única de mercados**. Usa `ONCE=true` y `DRY_RUN=true`, conserva el registro de revisiones y detiene Ollama al terminar. Vinted devuelve fichas públicas con precio EUR y fotos; eBay no ha podido validarse por el bloqueo 403 de portada y búsqueda desde el servidor.
+Para una prueba única sin enviar mensajes ni dejar el bot activo, ejecuta el flujo **Prueba única de mercados**. Usa `ONCE=true` y `DRY_RUN=true`, conserva el registro de revisiones y detiene Ollama al terminar. Vinted devuelve fichas públicas con precio EUR y fotos; eBay no ha podido validarse por el bloqueo 403 de portada y búsqueda desde el servidor. Una cuenta gratuita de eBay Developers con credenciales para Browse API sería una vía alternativa para incorporarlo.

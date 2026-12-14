@@ -1,7 +1,5 @@
 name: Comprobar barrido único
 on:
-  push:
-    paths: ['.github/workflows/check-scan.yml']
   workflow_dispatch:
 jobs:
   check:

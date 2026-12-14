@@ -1,45 +1,65 @@
 export function parseVerdict(value) {
-  const match = String(value).match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('Respuesta visual no es JSON');
-  const data = JSON.parse(match[0]);
-  if (!['ok','damage','unclear'].includes(data.verdict)) throw new Error('Veredicto visual inválido');
-  const reason=String(data.reason || '').slice(0,200);
+  const data = JSON.parse(String(value));
+  if (!['ok', 'damage', 'unclear'].includes(data.verdict)) throw new Error('Veredicto visual inválido');
+  const reason = String(data.reason || '').slice(0, 200);
   if (data.verdict === 'ok' && /\b(user manual|manual de usuario|manual|instrucciones|instruction booklet|decksaver|accesorios?|soportes?|fundas?|tapas?|keychain|llavero|botones|buttons|knobs|faders|piezas individuales|piezas? de repuesto|spare parts|cables?|flight[ -]?case|protective cover|carrying case|caja de transporte|cajas de embalaje|empty boxes|cajas vacias)\b/i.test(reason)) {
-    return {verdict:'unclear',reason:`Parece un accesorio: ${reason}`};
+    return {verdict: 'unclear', reason: `Parece un accesorio: ${reason}`};
   }
-  return {verdict:data.verdict,reason};
+  return {verdict: data.verdict, reason};
 }
 
+const allowedImages = {
+  wallapop: hostname => hostname === 'cdn.wallapop.com',
+  vinted: hostname => /^images\d*\.vinted\.net$/.test(hostname),
+  ebay: hostname => hostname === 'i.ebayimg.com'
+};
+
 export async function inspectImages(listing, options = {}) {
-  const urls = listing.images.filter(raw => {
-    try {const url=new URL(raw);return url.protocol==='https:' && (listing.platform==='wallapop' && url.hostname==='cdn.wallapop.com' || listing.platform==='vinted' && /^images\d*\.vinted\.net$/.test(url.hostname) || listing.platform==='ebay' && url.hostname==='i.ebayimg.com');} catch {return false;}
-  }).slice(0,3);
-  if (!urls.length) return {verdict:'unclear',reason:'Sin fotos accesibles'};
-  const images=[];
-  let downloadError='';
+  const urls = (listing.images || []).filter(raw => {
+    try {const url = new URL(raw); return url.protocol === 'https:' && allowedImages[listing.platform]?.(url.hostname);} catch {return false;}
+  }).slice(0, 3);
+  if (!urls.length) return {verdict: 'unclear', reason: 'Sin fotos accesibles'};
+  if (!options.apiKey) return {verdict: 'unavailable', reason: 'Falta OPENAI_API_KEY'};
+  const images = [];
+  let downloadError = '';
   for (const url of urls) {
     try {
-      const response = await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error'});
+      const response = await fetch(url, {signal: AbortSignal.timeout(12000), redirect: 'error'});
       const size = Number(response.headers.get('content-length') || 0);
-      if (!response.ok || !response.headers.get('content-type')?.startsWith('image/') || size > 5_000_000) continue;
-      const parts=[];
-      let total=0;
+      const mime = response.headers.get('content-type')?.split(';')[0]?.trim();
+      if (!response.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(mime) || size > 5_000_000) continue;
+      const parts = [];
+      let total = 0;
       for await (const part of response.body) {
-        total+=part.length;
-        if (total>5_000_000) {parts.length=0;break;}
+        total += part.length;
+        if (total > 5_000_000) {parts.length = 0; break;}
         parts.push(part);
       }
-      const buffer = Buffer.concat(parts);
-      if (buffer.length <= 5_000_000) images.push(buffer.toString('base64'));
-    } catch (error) {downloadError=String(error.cause?.code || error.message).slice(0,80);}
+      if (parts.length) images.push(`data:${mime};base64,${Buffer.concat(parts).toString('base64')}`);
+    } catch (error) {downloadError = String(error.cause?.code || error.message).slice(0, 80);}
   }
-  if (!images.length) return {verdict:'unclear',reason:`No se pudieron leer las fotos${downloadError ? `: ${downloadError}` : ''}`};
+  if (!images.length) return {verdict: 'unavailable', reason: `No se pudieron leer las fotos${downloadError ? `: ${downloadError}` : ''}`};
   try {
-    const response = await fetch(`${options.url || 'http://localhost:11434'}/api/chat`,{
-      method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(180000),
-      body:JSON.stringify({model:options.model || 'qwen3-vl:2b-instruct',stream:false,format:'json',think:false,keep_alive:0,options:{num_ctx:4096,num_predict:160},messages:[{role:'user',content:`Examina fotos de ${options.label || 'un artículo de segunda mano'}. Responde SOLO JSON {"verdict":"ok|damage|unclear","reason":"..."}. Marca damage si ves roturas, corrosión, piezas faltantes o daños visibles. Marca unclear si no se ve claramente el aparato solicitado o si las fotos muestran solo un accesorio (funda, tapa, soporte, cable o manual). Marca ok solo si se ve el aparato y no hay daños visibles. No afirmes que funciona por su apariencia: eso no se puede comprobar en fotos.`,images}]})
+    const response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: {'authorization': `Bearer ${options.apiKey}`, 'content-type': 'application/json'},
+      signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({
+        model: options.model || 'gpt-6-luna', store: false, reasoning: {effort: 'none'}, max_output_tokens: 200,
+        text: {format: {type: 'json_schema', name: 'listing_photo_review', strict: true,
+          schema: {type: 'object', additionalProperties: false, required: ['verdict', 'reason'],
+            properties: {verdict: {type: 'string', enum: ['ok', 'damage', 'unclear']}, reason: {type: 'string'}}}}},
+        input: [{role: 'user', content: [
+          {type: 'input_text', text: `Examina las fotos de un anuncio de ${options.label || 'un artículo de segunda mano'}. El título es: ${listing.title || ''}. Marca damage si ves roturas, corrosión, piezas faltantes o daños visibles. Marca unclear si no se ve claramente el aparato solicitado, si son fotos de catálogo o si solo aparece un accesorio, funda, tapa, soporte, cable o manual. Marca ok únicamente cuando se ve el aparato buscado sin daños visibles. No afirmes que funciona por su apariencia. Responde en JSON con una razón breve.`},
+          ...images.map(image_url => ({type: 'input_image', image_url, detail: 'high'}))
+        ]}]
+      })
     });
-    if (!response.ok) throw new Error(`Ollama HTTP ${response.status}`);
-    return parseVerdict((await response.json()).message?.content);
-  } catch (error) { return {verdict:'unclear',reason:`Revisión visual no disponible: ${error.message}`}; }
+    if (!response.ok) throw new Error(`OpenAI HTTP ${response.status}`);
+    const data = await response.json();
+    if (data.status !== 'completed') throw new Error(`Respuesta incompleta: ${data.status}`);
+    const content = data.output?.flatMap(item => item.content || []).find(item => item.type === 'output_text')?.text;
+    if (!content) throw new Error('Respuesta visual vacía');
+    return parseVerdict(content);
+  } catch (error) {return {verdict: 'unavailable', reason: `Revisión visual no disponible: ${error.message}`};}
 }

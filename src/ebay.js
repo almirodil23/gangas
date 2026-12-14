@@ -1,11 +1,19 @@
 const api = 'https://api.ebay.com';
 const scope = 'https://api.ebay.com/oauth/api_scope';
+const euroMarkets = ['EBAY_ES', 'EBAY_DE', 'EBAY_FR', 'EBAY_IT', 'EBAY_NL', 'EBAY_BE', 'EBAY_IE', 'EBAY_AT'];
+const marketDomains = {EBAY_ES:'es',EBAY_DE:'de',EBAY_FR:'fr',EBAY_IT:'it',EBAY_NL:'nl',EBAY_BE:'com.be',EBAY_IE:'ie',EBAY_AT:'at'};
 let token;
 let expiresAt = 0;
 
 export function ebayCredentials(env = process.env) {
   if (!env.EBAY_CLIENT_ID || !env.EBAY_CLIENT_SECRET) throw new Error('Faltan EBAY_CLIENT_ID o EBAY_CLIENT_SECRET');
   return {clientId: env.EBAY_CLIENT_ID, clientSecret: env.EBAY_CLIENT_SECRET};
+}
+
+export function ebayMarketplaces(env = process.env) {
+  const selected = (env.EBAY_MARKETPLACES || euroMarkets.join(',')).split(',').map(value => value.trim().toUpperCase());
+  if (!selected.length || selected.some(value => !euroMarkets.includes(value))) throw new Error('EBAY_MARKETPLACES debe contener mercados eBay con moneda EUR');
+  return [...new Set(selected)];
 }
 
 async function accessToken(credentials) {
@@ -23,22 +31,23 @@ async function accessToken(credentials) {
   return token;
 }
 
-async function request(path, credentials) {
+async function request(path, credentials, marketplace = 'EBAY_ES') {
   const bearer = await accessToken(credentials);
   const response = await fetch(`${api}${path}`, {
-    headers: {'authorization': `Bearer ${bearer}`, 'x-ebay-c-marketplace-id': 'EBAY_ES', 'accept': 'application/json'},
+    headers: {'authorization': `Bearer ${bearer}`, 'x-ebay-c-marketplace-id': marketplace, 'accept': 'application/json'},
     signal: AbortSignal.timeout(20000)
   });
   if (!response.ok) throw new Error(`Browse API eBay HTTP ${response.status}`);
   return response.json();
 }
 
-export function summaryListing(summary) {
+export function summaryListing(summary, marketplace = 'EBAY_ES') {
   const id = summary.legacyItemId || summary.itemId?.match(/^v1\|(\d+)\|/)?.[1];
   if (!id || !summary.itemId) return null;
   return {
     itemId: summary.itemId,
-    url: `https://www.ebay.es/itm/${id}`,
+    marketplace,
+    url: `https://www.ebay.${marketDomains[marketplace]}/itm/${id}`,
     platform: 'ebay',
     title: summary.title || '',
     description: summary.shortDescription || '',
@@ -49,13 +58,15 @@ export function summaryListing(summary) {
   };
 }
 
-export async function searchEbay(query, maxPrice, credentials = ebayCredentials()) {
+export async function searchEbay(query, maxPrice, credentials = ebayCredentials(), marketplace = 'EBAY_ES') {
+  if (!euroMarkets.includes(marketplace)) throw new Error(`Mercado eBay no admitido: ${marketplace}`);
   const params = new URLSearchParams({
     q: query, limit: '20', sort: 'newlyListed', fieldgroups: 'EXTENDED',
-    filter: `price:[0..${maxPrice}],priceCurrency:EUR`
+    filter: `price:[0..${maxPrice}],priceCurrency:EUR,deliveryCountry:ES`
   });
-  const result = await request(`/buy/browse/v1/item_summary/search?${params}`, credentials);
-  return (result.itemSummaries || []).map(summaryListing).filter(Boolean);
+  const result = await request(`/buy/browse/v1/item_summary/search?${params}`, credentials, marketplace);
+  if (result.warnings?.some(warning => /filter/i.test(warning.message || ''))) throw new Error(`eBay ${marketplace}: filtro no aplicado`);
+  return (result.itemSummaries || []).map(summary => summaryListing(summary, marketplace)).filter(Boolean);
 }
 
 function plainText(html) {
@@ -66,7 +77,7 @@ function plainText(html) {
 }
 
 export async function detailEbay(summary, credentials = ebayCredentials()) {
-  const item = await request(`/buy/browse/v1/item/${encodeURIComponent(summary.itemId)}`, credentials);
+  const item = await request(`/buy/browse/v1/item/${encodeURIComponent(summary.itemId)}`, credentials, summary.marketplace);
   return {
     ...summary,
     title: item.title || summary.title,

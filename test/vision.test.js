@@ -25,13 +25,14 @@ test('envía imágenes y título a Luna y usa el veredicto estructurado',async()
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'{"verdict":"ok","reason":"Se ve la cámara"}'}]}]});
   };
   try {
-    const result=await inspectImages({platform:'wallapop',title:'Olympus mju II',images:['https://cdn.wallapop.com/a.jpg']},{apiKey:'test-key',label:'Olympus mju II'});
+    const result=await inspectImages({platform:'wallapop',title:'Olympus mju II',description:'Funciona pero revisar flash',images:['https://cdn.wallapop.com/a.jpg']},{apiKey:'test-key',label:'Olympus mju II'});
     assert.equal(result.verdict,'ok');
     assert.equal(calls.length,2);
     const request=JSON.parse(calls[1].options.body);
     assert.equal(request.model,'gpt-6-luna');
     assert.equal(request.store,false);
     assert.match(request.input[0].content[0].text,/Olympus mju II/);
+    assert.match(request.input[0].content[0].text,/revisar flash/);
     assert.match(request.input[0].content[1].image_url,/^data:image\/jpeg;base64,/);
   } finally {globalThis.fetch=original;}
 });

@@ -33,3 +33,5 @@ jobs:
           PY
           docker ps --filter label=com.docker.compose.project=gangas-bot --filter label=com.docker.compose.service=bot --format 'ACTIVO {{.Names}}'
           REMOTE
+
+# Aggregate health check

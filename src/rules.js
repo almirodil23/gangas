@@ -7,10 +7,12 @@ export function candidate(item, listing) {
   const combined = normalize(`${listing.title} ${listing.description || ''}`);
   if (!Number.isFinite(listing.price) || listing.price >= item.maxPrice || listing.price <= 0) return false;
   if (listing.available === false || listing.currency && listing.currency !== 'EUR') return false;
+  if (String(listing.conditionId) === '7000' || /\b(?:for parts or not working|nur ersatzteile|pour pieces|per ricambi)\b/.test(normalize(listing.condition || ''))) return false;
   const accessory = /^(?:soporte|funda|llavero|estuche|manual|instrucciones|botones|boton|pomos|knobs?|faders?|carcasa|placa|cable|cargador|adaptador|fuente|bolsa|pegatina|repuesto|recambio|decksaver|tapa|protector|cover|flight[ -]?case|maleta|keychain|case(?:-only)?|stand-for)(?:\b|-)/;
   const slug = normalize(listing.url || '').split('/item/')[1] || '';
   if (accessory.test(title) || accessory.test(slug)) return false;
   if (/\b(?:postcards?|postkart(?:e|en)|tarjetas?\s+(?:promocionales?|publicitarias?|postales?)|postal(?:es)?|werbung|advertising|promotional\s+cards?|tripods?|trepied|statifs?|manuals?|manuel\s+d.utilisation|bedienungsanleitung|notice\s+d.utilisation|display\s+stand)\b/.test(title)) return false;
+  if (listing.platform === 'ebay' && /\b(?:pcb|pcba|crossfader|fader|xfader|potentiometer|poti|netzteil|power\s+supply|adapters?|adaptateurs?|chargeur|charger|cables?|kabel|cavo|cord|power\s+lead|skins?|cover|cubierta|decksa(?:ver)?|rackmount|mounting\s+kit|poster|pelicula|film\s+protect|dust\s+cover|smd\s+switch|stand|stander|ersatz|spare\s+parts?|recambio|repuesto|manual|konvolut)\b/.test(title)) return false;
   if (/\b(?:replacement|spare\s+parts?|back\s+window)\b/.test(title)) return false;
   if (/^(?:thon\s+)?case\s+para\b/.test(title) || /^(?:thon-)?case-para-/.test(slug)) return false;
   if (/\b(?:dos\s+cajas|cajas?\s+vaci[ao]s?|solo\s+cajas?|empty\s+box(?:es)?|packaging\s+only)\b/.test(title.replace(/-/g,' ')) || /(?:^|-)dos-cajas(?:-|$)/.test(slug)) return false;
@@ -40,9 +42,10 @@ export function candidate(item, listing) {
   return Boolean(patterns[item.id]?.test(title));
 }
 
-const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|(?:no\s+se|desconozco)\s+si\s+funciona|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion|defekt|kaputt|nicht\s+(?:funktionsfahig|funktionsfahig|funktioniert|gepruft)|ungetestet|ersatzteile|reparaturbedurftig|en\s+panne|hors\s+service|ne\s+marche\s+pas|pour\s+pieces|non\s+teste|guast[ao]|non\s+funziona|da\s+riparare|per\s+ricambi|non\s+testat[ao]|defect|werkt\s+niet|voor\s+onderdelen)\b/;
+const damage = /\b(no\s+(?:funciona|enciende|dispara|revela|avanza|va|works?|working)|sin\s+(?:probar|testear|comprobar|funcionar)|(?:no\s+se|desconozco)\s+si\s+funciona|para\s+(?:reparar|piezas|pecas)|averiad[ao]|rot[ao]|defectuos[ao]|estropead[ao]|broken|faulty|not\s+(?:working|tested)|untested|doesn.t\s+work|defaut|ne\s+fonctionne\s+pas|flash\s+(?:roto|no\s+funciona)|lente\s+(?:rota|rayada)|objetivo\s+(?:roto|rayado)|fader\s+(?:roto|no\s+funciona)|hongos|fungus|pilas?\s+sulfatad[ao]|corrosion|(?:teil)?defekt\w*|kaputt|nicht\s+(?:funktionsfahig|funktioniert|gepruft)|ungetestet|ersatzteile|reparaturbedurftig|en\s+panne|hors\s+service|ne\s+marche\s+pas|pour\s+pieces|non\s+teste|guast[ao]|non\s+funziona|da\s+riparare|per\s+ricambi|non\s+testat[ao]|defect|werkt\s+niet|voor\s+onderdelen)\b/;
 
 export function assessText(listing) {
+  if (String(listing.conditionId) === '7000') return {status:'reject',reason:'El vendedor lo clasifica como artículo para piezas o sin funcionar'};
   const text = normalize(`${listing.title}. ${listing.description || ''}`);
   if (damage.test(text)) return {status:'reject',reason:'La descripción menciona avería, defecto o falta de pruebas'};
   if (!listing.description || listing.description.length < 20) return {status:'review',reason:'Descripción insuficiente para confirmar funcionamiento'};

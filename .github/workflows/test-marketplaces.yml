@@ -1,0 +1,33 @@
+name: Prueba única de mercados
+on:
+  push:
+    paths: ['.github/workflows/test-marketplaces.yml']
+  workflow_dispatch:
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
+      - name: Upload code without starting tracker
+        run: |
+          for attempt in 1 2 3 4; do
+            rsync -az -e 'ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222' src/ root@116.203.79.167:/opt/gangas-bot/src/ && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Run one dry scan and stop model
+        run: |
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && docker compose up -d ollama && trap "docker compose stop ollama" EXIT && timeout 1200 docker compose run --rm --no-deps -e ONCE=true -e DRY_RUN=true -e PLATFORMS=vinted,ebay -e ITEM_IDS=olympus-mju-ii bot; result=$?; docker compose ps; exit "$result"' && exit 0
+            sleep 5
+          done
+          exit 1

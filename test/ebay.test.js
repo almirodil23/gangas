@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {searchEbay,detailEbay,summaryListing} from '../src/ebay.js';
+import {searchEbay,detailEbay,summaryListing,ebayMarketplaces} from '../src/ebay.js';
 import {listingKey} from '../src/state.js';
 
 const credentials={clientId:'client',clientSecret:'secret'};
@@ -10,6 +10,10 @@ test('interpreta una ficha eBay con URL estable para evitar revisiones repetidas
   assert.equal(listing.url,'https://www.ebay.es/itm/267871423285');
   assert.equal(listingKey('ebay',listing.url),'ebay:267871423285');
   assert.equal(listing.price,65);
+  const german=summaryListing({itemId:'v1|267871423285|0',title:'Olympus mju II',price:{value:'65.00',currency:'EUR'}},'EBAY_DE');
+  assert.equal(german.url,'https://www.ebay.de/itm/267871423285');
+  assert.equal(listingKey('ebay',german.url),listingKey('ebay',listing.url));
+  assert.equal(ebayMarketplaces({EBAY_MARKETPLACES:'EBAY_ES,EBAY_DE'}).length,2);
 });
 
 test('busca en España con precio EUR y lee descripción y fotos sin abrir la web',async()=>{
@@ -27,12 +31,16 @@ test('busca en España con precio EUR y lee descripción y fotos sin abrir la we
     const results=await searchEbay('olympus mju ii',75,credentials);
     assert.equal(results.length,1);
     const query=new URL(calls[1].url);
-    assert.equal(query.searchParams.get('filter'),'price:[0..75],priceCurrency:EUR');
+    assert.equal(query.searchParams.get('filter'),'price:[0..75],priceCurrency:EUR,deliveryCountry:ES');
     assert.equal(query.searchParams.get('sort'),'newlyListed');
     assert.equal(calls[1].options.headers['x-ebay-c-marketplace-id'],'EBAY_ES');
     const detail=await detailEbay(results[0],credentials);
     assert.match(detail.description,/Probada y funciona & flash correcto/);
     assert.equal(detail.images.length,2);
     assert.equal(calls.length,3); // Reutiliza el token de aplicación.
+    const german=await searchEbay('olympus mju ii',75,credentials,'EBAY_DE');
+    await detailEbay(german[0],credentials);
+    assert.equal(calls[3].options.headers['x-ebay-c-marketplace-id'],'EBAY_DE');
+    assert.equal(calls[4].options.headers['x-ebay-c-marketplace-id'],'EBAY_DE');
   } finally {globalThis.fetch=original;}
 });

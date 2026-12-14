@@ -13,11 +13,14 @@ try {
     if (platform==='wallapop') {
       for (const order of ['most_relevance','most_recent','']) {
         const probe=await context.newPage();
+        const failures=[];
+        probe.on('response',response=>{if(response.status()>=400 && failures.length<15) failures.push({status:response.status(),url:response.url().split('?')[0]});});
         try {
           const target=`https://es.wallapop.com/search?max_sale_price=75&keywords=olympus+mju+ii${order ? `&order_by=${order}` : ''}`;
           const response=await probe.goto(target,{waitUntil:'domcontentloaded',timeout:45000});
           await probe.waitForTimeout(6000);
           console.log('WALLAPOP ORDER',order || '(none)',response?.status(),await probe.title(),await probe.locator('a[href*="/item/"]').count(),(await probe.locator('body').innerText()).slice(-400).replace(/\s+/g,' '));
+          console.log('WALLAPOP NETWORK',JSON.stringify(failures));
         } catch (error) {console.log('WALLAPOP ORDER ERROR',order,error.message);}
         finally {await probe.close();}
       }

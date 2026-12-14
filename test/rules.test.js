@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
-import {candidate,assessText,priceFromText} from '../src/rules.js';
+import {candidate,matchingItem,assessText,priceFromText} from '../src/rules.js';
 const config=JSON.parse(readFileSync(new URL('../config/items.json',import.meta.url)));
 const item={id:'olympus-mju-i',maxPrice:75};
 test('cámara correcta bajo 75 euros',()=>assert.equal(candidate(item,{title:'Olympus MJU 1 analógica',description:'35mm f/3.5',price:69}),true));
@@ -29,6 +29,18 @@ test('todos los artículos tienen modelo y umbral específico',()=>{
   const examples={
     'olympus-mju-i':['Olympus Mju 1',75],
     'olympus-mju-ii':['Olympus Mju II',75],
+    'olympus-af-1':['Olympus AF-1',40],
+    'yashica-t2':['Yashica T2',65],
+    'olympus-stylus':['Olympus Stylus',65],
+    'olympus-lt-zoom':['Olympus LT Zoom 105',90],
+    'olympus-lt':['Olympus LT',90],
+    'yashica-t3':['Yashica T3',120],
+    'olympus-mju-iii':['Olympus mju III',60],
+    'olympus-mju-v':['Olympus mju V',80],
+    'olympus-mju-zoom':['Olympus mju Zoom 105',60],
+    'yashica-t4':['Yashica T4',150],
+    'delonghi-ec885':['DeLonghi Dedica Arte EC885',65],
+    'pavoni-europiccola':['La Pavoni Europiccola',120],
     'ddj-flx4':['Pioneer DDJ-FLX4',180],
     'cdj-350':['Pioneer CDJ-350',150],
     'xdj-700':['Pioneer XDJ-700',450],
@@ -46,6 +58,28 @@ test('todos los artículos tienen modelo y umbral específico',()=>{
     assert.equal(candidate(entry,{title,price:limit-1,description:'Funciona'}),true,entry.id);
     assert.equal(candidate(entry,{title,price:limit,description:'Funciona'}),false,entry.id);
   }
+});
+test('modelos nuevos no confunden variantes ni repuestos',()=>{
+  const byId=id=>config.find(item=>item.id===id);
+  const listing=(title,price=39)=>({title,price,platform:'ebay'});
+  assert.equal(candidate(byId('olympus-mju-i'),listing('Olympus Stylus')),false);
+  assert.equal(candidate(byId('olympus-stylus'),listing('Olympus Stylus Epic')),false);
+  assert.equal(candidate(byId('olympus-lt'),listing('Olympus LT Zoom')),false);
+  assert.equal(candidate(byId('olympus-lt-zoom'),listing('Olympus LT Zoom')),true);
+  assert.equal(candidate(byId('olympus-mju-zoom'),listing('Olympus mju III Zoom')),false);
+  assert.equal(candidate(byId('olympus-mju-iii'),listing('Olympus mju III Zoom')),true);
+  assert.equal(candidate(byId('olympus-mju-v'),listing('Olympus µ[mju:]-V 35mm Zoom')),true);
+  assert.equal(candidate(byId('olympus-af-1'),listing('Olympus AF-1 Twin')),false);
+  assert.equal(candidate(byId('olympus-mju-iii'),listing('Olympus mju III Digital')),false);
+  assert.equal(candidate(byId('delonghi-ec885'),listing('Portafiltro para DeLonghi EC885')),false);
+  assert.equal(candidate(byId('pavoni-europiccola'),listing('La Pavoni Europiccola con portafiltro')),true);
+  assert.equal(assessText({title:'DeLonghi EC885',description:'Funciona pero pierde agua por la base'}).status,'reject');
+});
+test('una búsqueda amplia evalúa el anuncio contra el modelo correcto',()=>{
+  const listing={title:'Olympus LT Zoom 105',price:79};
+  assert.equal(matchingItem(config,listing)?.id,'olympus-lt-zoom');
+  assert.equal(matchingItem(config,{title:'Olympus mju V 35mm Zoom',price:72})?.id,'olympus-mju-v');
+  assert.equal(matchingItem(config,{title:'La Pavoni Europiccola',price:119})?.id,'pavoni-europiccola');
 });
 test('mju I y II no se confunden con Zoom o digitales',()=>{
   const first=config.find(x=>x.id==='olympus-mju-i');

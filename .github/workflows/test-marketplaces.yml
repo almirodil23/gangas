@@ -1,7 +1,5 @@
 name: Prueba única de mercados
 on:
-  push:
-    paths: ['.github/workflows/test-marketplaces.yml']
   workflow_dispatch:
 jobs:
   scan:
@@ -27,7 +25,7 @@ jobs:
       - name: Scan all configured models once
         run: |
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && docker compose up -d ollama && trap "docker compose stop ollama" EXIT && timeout 1500 docker compose run --rm --no-deps -e ONCE=true -e DRY_RUN=true -e PLATFORMS=vinted,ebay bot; result=$?; docker compose ps; exit "$result"' && exit 0
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && timeout 1500 docker compose run --rm --no-deps -e ONCE=true -e DRY_RUN=true -e PLATFORMS=vinted,ebay bot; result=$?; docker compose ps; exit "$result"' && exit 0
             sleep 5
           done
           exit 1

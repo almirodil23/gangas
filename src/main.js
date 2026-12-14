@@ -4,6 +4,7 @@ import {candidate,assessText} from './rules.js';
 import {search,detail} from './scrape.js';
 import {inspectImages} from './vision.js';
 import {listingKey,wasReviewed} from './state.js';
+import {searchEbay,detailEbay,ebayCredentials} from './ebay.js';
 
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
@@ -56,15 +57,20 @@ async function cycle() {
       }
     }
     for (const item of items) for (const platform of platforms) for (const query of item.queries) {
-      let links;
-      try {links = await search(context,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
-      console.log(`${item.id} ${platform} «${query}»: ${links.length} anuncios encontrados`);
-      for (const url of links) {
+      let results;
+      try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials()) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
+      catch(e) {console.error(e.message);continue;}
+      console.log(`${item.id} ${platform} «${query}»: ${results.length} anuncios encontrados`);
+      for (const result of results) {
+        const {url} = result;
         const key = listingKey(platform,url);
         if (seen.has(key) || wasReviewed(previous,platform,url)) {skipped++;continue;}
         seen.add(key);
         try {
-          const listing = await detail(context,platform,url);
+          // La búsqueda de eBay ya trae título y precio: no pedir detalles para artículos claramente ajenos.
+          const maybeMatch = platform !== 'ebay' || candidate(item,result) ||
+            item.id === 'olympus-mju-i' && /\b(?:mju|stylus)\b/i.test(result.title);
+          const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(context,platform,url);
           const record={reviewed:true,itemId:item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
           previous[key]=record;
           reviewed++;

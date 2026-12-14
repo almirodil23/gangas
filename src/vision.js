@@ -12,7 +12,7 @@ export function parseVerdict(value) {
 
 export async function inspectImages(listing, options = {}) {
   const urls = listing.images.filter(raw => {
-    try {const url=new URL(raw);return url.protocol==='https:' && listing.platform==='wallapop' && url.hostname==='cdn.wallapop.com';} catch {return false;}
+    try {const url=new URL(raw);return url.protocol==='https:' && (listing.platform==='wallapop' && url.hostname==='cdn.wallapop.com' || listing.platform==='vinted' && /^images\d*\.vinted\.net$/.test(url.hostname) || listing.platform==='ebay' && url.hostname==='i.ebayimg.com');} catch {return false;}
   }).slice(0,3);
   if (!urls.length) return {verdict:'unclear',reason:'Sin fotos accesibles'};
   const images=[];

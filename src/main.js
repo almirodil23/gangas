@@ -5,6 +5,7 @@ import {search,detail} from './scrape.js';
 import {inspectImages} from './vision.js';
 import {listingKey,wasReviewed} from './state.js';
 import {searchEbay,detailEbay,ebayCredentials,ebayMarketplaces,marketForCycle} from './ebay.js';
+import {notify} from './notify.js';
 
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
@@ -20,12 +21,6 @@ let scanIndex = 0;
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
 async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); const temp=new URL('../data/state.json.tmp',import.meta.url); await writeFile(temp,JSON.stringify(s,null,2)); await rename(temp,storePath);}
 function message(listing,item,text,vision) {return `🔎 ${item.name}\n${listing.price} € (límite: <${item.maxPrice} €) · ${listing.platform}\n${text.reason}\nFotos: ${vision.reason}\n${listing.url}`;}
-async function notify(body) {
-  if (!process.env.WHAPI_TOKEN || !process.env.WHAPI_TO) throw new Error('Faltan WHAPI_TOKEN o WHAPI_TO');
-  const response = await fetch('https://gate.whapi.cloud/messages/text',{method:'POST',headers:{authorization:`Bearer ${process.env.WHAPI_TOKEN}`,'content-type':'application/json'},body:JSON.stringify({to:process.env.WHAPI_TO,body}),signal:AbortSignal.timeout(20000)});
-  if (!response.ok) throw new Error(`Whapi HTTP ${response.status}: ${(await response.text()).slice(0,200)}`);
-}
-
 async function cycle() {
   if (running) return;
   running=true;
@@ -103,7 +98,7 @@ async function cycle() {
           else {
             record.pendingMessage=body;
             if (sent < alertLimit) {
-              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;counts[platform].alerts++;console.log(`Whapi aceptó aviso: ${url}`);}
+              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;counts[platform].alerts++;console.log(`WAHA aceptó aviso: ${url}`);}
               catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
             }
           }

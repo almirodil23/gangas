@@ -1,0 +1,33 @@
+name: Comprobar barrido único
+on:
+  push:
+    paths: ['.github/workflows/check-scan.yml']
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
+      - name: Read alert statuses and running containers
+        run: |
+          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'bash -se' <<'REMOTE'
+          cd /opt/gangas-bot
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('data/state.json').read_text())
+          sent=[(key,record.get('title'),record.get('price'),record.get('url')) for key,record in data.items() if isinstance(record,dict) and str(record.get('sentAt','')).startswith('2026-12-14')]
+          print('ALERTAS ENVIADAS HOY:',len(sent))
+          for row in sent: print(json.dumps(row,ensure_ascii=False))
+          print('PENDIENTES:',sum(bool(v.get('pendingMessage')) for v in data.values() if isinstance(v,dict)))
+          PY
+          docker ps --filter label=com.docker.compose.project=gangas-bot --filter label=com.docker.compose.service=bot --format 'ACTIVO {{.Names}}'
+          REMOTE

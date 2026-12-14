@@ -23,13 +23,14 @@ test('busca en España con precio EUR y lee descripción y fotos sin abrir la we
     calls.push({url:String(url),options});
     if (String(url).endsWith('/oauth2/token')) return Response.json({access_token:'test-token',expires_in:7200});
     if (String(url).includes('/item_summary/search')) return Response.json({itemSummaries:[
-      {itemId:'v1|267871423285|0',legacyItemId:'267871423285',title:'Olympus mju II',price:{value:'65.00',currency:'EUR'}}
+      {itemId:'v1|267871423285|0',legacyItemId:'267871423285',title:'Olympus mju II',price:{value:'65.00',currency:'EUR'},conditionId:'7000'}
     ]});
     return Response.json({title:'Olympus mju II',description:'<p>Probada y funciona &amp; flash correcto</p>',price:{value:'65.00',currency:'EUR'},image:{imageUrl:'https://i.ebayimg.com/a.jpg'},additionalImages:[{imageUrl:'https://i.ebayimg.com/b.jpg'}]});
   };
   try {
     const results=await searchEbay('olympus mju ii',75,credentials);
     assert.equal(results.length,1);
+    assert.equal(results[0].conditionId,'7000');
     const query=new URL(calls[1].url);
     assert.equal(query.searchParams.get('filter'),'price:[0..75],priceCurrency:EUR,deliveryCountry:ES');
     assert.equal(query.searchParams.get('sort'),'newlyListed');

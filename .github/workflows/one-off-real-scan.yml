@@ -1,7 +1,5 @@
 name: Barrido único con avisos reales
 on:
-  push:
-    paths: ['.github/workflows/one-off-real-scan.yml']
   workflow_dispatch:
 jobs:
   scan:

@@ -4,7 +4,7 @@ import {candidate,assessText} from './rules.js';
 import {search,detail} from './scrape.js';
 import {inspectImages} from './vision.js';
 import {listingKey,wasReviewed} from './state.js';
-import {searchEbay,detailEbay,ebayCredentials} from './ebay.js';
+import {searchEbay,detailEbay,ebayCredentials,ebayMarketplaces} from './ebay.js';
 
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
@@ -15,6 +15,7 @@ const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.t
 const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
 const alertLimit = Math.max(1,Number(process.env.ALERT_LIMIT || 3));
 let running = false;
+let lastEbayScan = 0;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
 async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); const temp=new URL('../data/state.json.tmp',import.meta.url); await writeFile(temp,JSON.stringify(s,null,2)); await rename(temp,storePath);}
@@ -32,6 +33,8 @@ async function cycle() {
   let reviewed=0, skipped=0;
   try {
     const previous = await state();
+    const scanEbay = Date.now() - lastEbayScan >= 2 * 60 * 60_000;
+    if (platforms.includes('ebay') && scanEbay) lastEbayScan = Date.now();
     const seen = new Set();
     let sent = 0;
     if (!dryRun) for (const [key, record] of Object.entries(previous)) {
@@ -39,8 +42,8 @@ async function cycle() {
       try {await notify(record.pendingMessage); record.alerted=true; delete record.pendingMessage; record.sentAt=new Date().toISOString(); await save(previous); sent++;}
       catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
     }
-    browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
-    const context = await browser.newContext({locale:'es-ES'});
+    if (platforms.some(platform => platform !== 'ebay')) browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
+    const context = browser ? await browser.newContext({locale:'es-ES'}) : null;
     if (platforms.includes('wallapop')) {
       for (let attempt=1; attempt<=3; attempt++) {
         const page = await context.newPage();
@@ -56,11 +59,11 @@ async function cycle() {
         } finally {await page.close();}
       }
     }
-    for (const item of items) for (const platform of platforms) for (const query of item.queries) {
+    for (const item of items) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? (scanEbay ? ebayMarketplaces() : []) : [''])) {
       let results;
-      try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials()) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
+      try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials(),marketplace) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
       catch(e) {console.error(e.message);continue;}
-      console.log(`${item.id} ${platform} «${query}»: ${results.length} anuncios encontrados`);
+      console.log(`${item.id} ${platform} ${marketplace} «${query}»: ${results.length} anuncios encontrados`);
       for (const result of results) {
         const {url} = result;
         const key = listingKey(platform,url);

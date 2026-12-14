@@ -53,7 +53,7 @@ jobs:
           test -n "$EBAY_CLIENT_SECRET"
           umask 077
           if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
-          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=30\nALERT_LIMIT=1\nPLATFORMS=wallapop,vinted,ebay\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
+          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=10\nALERT_LIMIT=5\nPLATFORMS=wallapop,vinted,ebay\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
           uploaded=0
           for attempt in 1 2 3 4; do
             if scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env; then uploaded=1; break; fi

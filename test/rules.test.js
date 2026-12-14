@@ -56,6 +56,17 @@ test('mju I y II no se confunden con Zoom o digitales',()=>{
 test('descarta anuncio portugués para piezas aun sin descripción',()=>{
   assert.equal(assessText({title:'Câmara Olympus mju II para peças',description:''}).status,'reject');
 });
+test('descarta postales, trípodes y manuales que eBay mezcla con la cámara',()=>{
+  const mju={id:'olympus-mju-ii',maxPrice:75};
+  for (const title of ['Tarjeta promocional publicitaria cámara Olympus Mju-II postal vintage','Vintage Postcard Olympus Mju-II Camera','UNUSED Olympus μ Tripod for mju II','Manuel D’Utilisation Olympus MJU II Zoom']) {
+    assert.equal(candidate(mju,{title,price:20}),false,title);
+  }
+});
+test('descarta averías explícitas en otros idiomas europeos',()=>{
+  for (const title of ['Olympus mju II Analogkamera Defekt','Olympus mju II en panne','Olympus mju II non funziona']) {
+    assert.equal(assessText({title,description:'Cámara analógica con funda y batería.'}).status,'reject',title);
+  }
+});
 test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{
   const flx=config.find(x=>x.id==='ddj-flx4');
   assert.equal(candidate(flx,{title:'Soporte para Pioneer DDJ-FLX4',price:30}),false);

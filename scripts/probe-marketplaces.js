@@ -24,7 +24,7 @@ try {
   const v=await inspect('vinted search','https://www.vinted.es/catalog?search_text=olympus%20mju%20ii&price_to=75&order=newest_first');
   if (v?.links?.[0]) {
     const detail=await inspect('vinted detail',v.links[0]);
-    if (detail?.images?.length) console.log('vinted photo review',JSON.stringify(await inspectImages({platform:'vinted',images:detail.images},{url:'http://ollama:11434',label:'Olympus mju II'})));
+    if (detail?.images?.length) console.log('vinted photo review',JSON.stringify(await inspectImages({platform:'vinted',title:detail.metas?.['og:title'] || detail.title,images:detail.images},{apiKey:process.env.OPENAI_API_KEY,label:'Olympus mju II'})));
   }
   await inspect('ebay home','https://www.ebay.es/');
   await inspect('ebay search','https://www.ebay.es/sch/i.html?_nkw=olympus+mju+ii&_udhi=75&_sop=10&LH_BIN=1');

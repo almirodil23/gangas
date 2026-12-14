@@ -63,8 +63,18 @@ test('descarta postales, trípodes y manuales que eBay mezcla con la cámara',()
   }
 });
 test('descarta averías explícitas en otros idiomas europeos',()=>{
-  for (const title of ['Olympus mju II Analogkamera Defekt','Olympus mju II en panne','Olympus mju II non funziona']) {
+  for (const title of ['Olympus mju II Analogkamera Defekt','Olympus mju II Teildefekt','Olympus mju II en panne','Olympus mju II non funziona']) {
     assert.equal(assessText({title,description:'Cámara analógica con funda y batería.'}).status,'reject',title);
+  }
+});
+test('eBay descarta condición para piezas y recambios aunque las fotos parezcan del equipo',()=>{
+  const mju={id:'olympus-mju-i',maxPrice:75};
+  const xone={id:'xone-92',maxPrice:750};
+  assert.equal(candidate(mju,{platform:'ebay',title:'Olympus Mju 1',price:45,conditionId:'7000'}),false);
+  assert.equal(assessText({title:'Olympus Mju 1',description:'Bonita cámara',conditionId:'7000'}).status,'reject');
+  for (const title of ['Allen Heath Xone 92 Slave PCB | Nuevo','A&HChannel Fader + PCB Assy Xone22 003-897','Allen & Heath 004-503 - Xone 23 Crossfader']) {
+    const item=title.includes('Xone22')?{id:'xone-22',maxPrice:140}:title.includes('Xone 23')?{id:'xone-23',maxPrice:180}:xone;
+    assert.equal(candidate(item,{platform:'ebay',title,price:50}),false,title);
   }
 });
 test('descarta soportes y otros accesorios sin perder equipos con extras',()=>{

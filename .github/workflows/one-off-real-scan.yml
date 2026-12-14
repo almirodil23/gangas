@@ -1,0 +1,60 @@
+name: Barrido único con avisos reales
+on:
+  push:
+    paths: ['.github/workflows/one-off-real-scan.yml']
+  workflow_dispatch:
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
+      - name: Check VPN and keep background bot stopped
+        run: |
+          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nordvpn status | grep -q "^Status: Connected" && cd /opt/gangas-bot && docker compose stop bot && ! docker ps --filter label=com.docker.compose.project=gangas-bot --filter label=com.docker.compose.service=bot --format "{{.Names}}" | grep -q .'
+      - name: Upload source, preserve reviewed listings
+        run: |
+          rsync -az --delete --exclude=.git --exclude=.env --exclude=data -e 'ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222' ./ root@116.203.79.167:/opt/gangas-bot/
+      - name: Upload one-off configuration
+        env:
+          WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
+          WHAPI_TO: ${{ secrets.WHAPI_TO }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+        run: |
+          test -n "$WHAPI_TOKEN" && test -n "$WHAPI_TO" && test -n "$OPENAI_API_KEY"
+          test -n "$EBAY_CLIENT_ID" && test -n "$EBAY_CLIENT_SECRET"
+          umask 077
+          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=false\nONCE=true\nALERT_LIMIT=50\nPLATFORMS=wallapop,vinted,ebay\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" > /tmp/gangas-one-off.env
+          scp -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-one-off.env root@116.203.79.167:/opt/gangas-bot/.env
+          rm /tmp/gangas-one-off.env
+          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'chmod 600 /opt/gangas-bot/.env'
+      - name: Run once with WhatsApp alerts and stop
+        run: |
+          ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'bash -se' <<'REMOTE'
+          cd /opt/gangas-bot
+          cleanup() {
+            docker rm -f gangas-one-off >/dev/null 2>&1 || true
+            docker compose stop bot >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT INT TERM
+          docker compose build bot || exit 1
+          timeout --signal=TERM --kill-after=15s 2700 docker compose run --name gangas-one-off --rm --no-deps bot
+          result=$?
+          cleanup
+          if docker ps --filter label=com.docker.compose.project=gangas-bot --filter label=com.docker.compose.service=bot --format '{{.Names}}' | grep -q .; then
+            echo 'ERROR: quedó un bot activo'
+            exit 1
+          fi
+          echo 'Barrido terminado; bot detenido'
+          exit "$result"
+          REMOTE

@@ -1,0 +1,41 @@
+name: Cambiar nodo VPN y comprobar Wallapop
+on:
+  push:
+    paths: [.github/workflows/switch-vpn-probe.yml]
+  workflow_dispatch:
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' '[116.203.79.167]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBO5ny/WjMnrGAuUGTLI1Mol6r7nDdUjTe8ryOUYz6xD' > ~/.ssh/known_hosts
+      - name: Upload switch script
+        run: |
+          for attempt in 1 2 3 4; do
+            scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 scripts/switch-vpn.sh root@116.203.79.167:/opt/gangas-bot/scripts/ && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Switch to another Spain server
+        run: |
+          for attempt in 1 2 3 4; do
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nohup bash /opt/gangas-bot/scripts/switch-vpn.sh >/tmp/gangas-vpn-switch.log 2>&1 </dev/null &' && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Verify connection and browser search
+        run: |
+          sleep 12
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if ssh -o ConnectTimeout=8 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'nordvpn status | grep -q "^Status: Connected" && cat /tmp/gangas-vpn-switch.log && DISPLAY=:2 /tmp/gangas-uc-venv/bin/python /opt/gangas-bot/scripts/probe-host-uc.py'; then exit 0; fi
+            sleep 5
+          done
+          exit 1

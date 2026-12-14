@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       send_alerts:
-        description: Enviar avisos reales por Whapi
+        description: Enviar avisos reales por WAHA
         required: true
         type: boolean
         default: false
@@ -39,21 +39,19 @@ jobs:
           exit 1
       - name: Upload configuration
         env:
-          WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
-          WHAPI_TO: ${{ secrets.WHAPI_TO }}
+          WAHA_TO: ${{ secrets.WAHA_TO || secrets.WHAPI_TO }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
           SEND_ALERTS: ${{ inputs.send_alerts }}
         run: |
-          test -n "$WHAPI_TOKEN"
-          test -n "$WHAPI_TO"
+          test -n "$WAHA_TO"
           test -n "$OPENAI_API_KEY"
           test -n "$EBAY_CLIENT_ID"
           test -n "$EBAY_CLIENT_SECRET"
           umask 077
           if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
-          printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=10\nALERT_LIMIT=5\nPLATFORMS=wallapop,vinted,ebay\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
+          printf 'WAHA_URL=http://waha:3000\nWAHA_SESSION=default\nWAHA_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=10\nALERT_LIMIT=5\nPLATFORMS=wallapop,vinted,ebay\n' "$WAHA_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
           uploaded=0
           for attempt in 1 2 3 4; do
             if scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env; then uploaded=1; break; fi
@@ -66,10 +64,18 @@ jobs:
             sleep 5
           done
           exit 1
-      - name: Start bot with limited real alerts
+      - name: Start WAHA and optionally activate bot
+        env:
+          SEND_ALERTS: ${{ inputs.send_alerts }}
         run: |
+          started=0
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build --force-recreate bot && docker compose ps' && exit 0
+            if ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && sh scripts/ensure-waha-env.sh && docker compose up -d waha'; then started=1; break; fi
             sleep 5
           done
-          exit 1
+          test "$started" -eq 1
+          if [ "$SEND_ALERTS" = true ]; then
+            ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build --no-deps --force-recreate bot && docker compose ps'
+          else
+            ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose stop bot && docker compose ps'
+          fi

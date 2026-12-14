@@ -1,7 +1,5 @@
 name: Cambiar nodo VPN y comprobar Wallapop
 on:
-  push:
-    paths: [.github/workflows/switch-vpn-probe.yml]
   workflow_dispatch:
 jobs:
   switch:
@@ -39,7 +37,3 @@ jobs:
             sleep 5
           done
           exit 1
-
-# Authorized one-off network switch
-
-# Test es342

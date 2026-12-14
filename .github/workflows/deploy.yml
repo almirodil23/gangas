@@ -1,5 +1,7 @@
 name: Deploy
 on:
+  push:
+    paths: [.github/workflows/deploy.yml]
   workflow_dispatch:
     inputs:
       send_alerts:
@@ -44,7 +46,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
-          SEND_ALERTS: ${{ inputs.send_alerts }}
+          SEND_ALERTS: ${{ github.event_name == 'push' || inputs.send_alerts }}
         run: |
           test -n "$WHAPI_TOKEN"
           test -n "$WHAPI_TO"

@@ -11,7 +11,7 @@ export function parseVerdict(value) {
 const allowedImages = {
   wallapop: hostname => hostname === 'cdn.wallapop.com',
   vinted: hostname => /^images\d*\.vinted\.net$/.test(hostname),
-  ebay: hostname => hostname === 'i.ebayimg.com'
+  ebay: hostname => hostname === 'i.ebayimg.com' || hostname.endsWith('.ebayimg.com')
 };
 
 export async function inspectImages(listing, options = {}) {

@@ -35,9 +35,14 @@ jobs:
           test -n "$EBAY_CLIENT_ID" && test -n "$EBAY_CLIENT_SECRET"
           umask 077
           printf 'WHAPI_TOKEN=%s\nWHAPI_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=false\nONCE=true\nALERT_LIMIT=50\nPLATFORMS=wallapop,vinted,ebay\n' "$WHAPI_TOKEN" "$WHAPI_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" > /tmp/gangas-one-off.env
-          scp -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-one-off.env root@116.203.79.167:/opt/gangas-bot/.env
+          uploaded=0
+          for attempt in 1 2 3 4; do
+            if scp -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-one-off.env root@116.203.79.167:/opt/gangas-bot/.env &&
+              ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'chmod 600 /opt/gangas-bot/.env'; then uploaded=1; break; fi
+            sleep 5
+          done
           rm /tmp/gangas-one-off.env
-          ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'chmod 600 /opt/gangas-bot/.env'
+          test "$uploaded" -eq 1
       - name: Run once with WhatsApp alerts and stop
         run: |
           ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'bash -se' <<'REMOTE'

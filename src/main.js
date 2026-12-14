@@ -92,7 +92,7 @@ async function cycle() {
           else {
             record.pendingMessage=body;
             if (sent < alertLimit) {
-              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;}
+              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;console.log(`Whapi aceptó aviso: ${url}`);}
               catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
             }
           }

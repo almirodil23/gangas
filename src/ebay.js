@@ -53,6 +53,8 @@ export function summaryListing(summary, marketplace = 'EBAY_ES') {
     description: summary.shortDescription || '',
     price: Number(summary.price?.value),
     currency: summary.price?.currency || '',
+    conditionId: String(summary.conditionId || ''),
+    condition: summary.condition || '',
     images: [summary.image?.imageUrl].filter(Boolean),
     available: true
   };
@@ -83,6 +85,8 @@ export async function detailEbay(summary, credentials = ebayCredentials()) {
     title: item.title || summary.title,
     description: plainText(item.description || item.shortDescription || summary.description),
     price: Number(item.price?.value), currency: item.price?.currency || '',
+    conditionId: String(item.conditionId || summary.conditionId || ''),
+    condition: item.condition || summary.condition || '',
     images: [item.image?.imageUrl, ...(item.additionalImages || []).map(image => image.imageUrl)].filter(Boolean).slice(0, 5),
     available: !(item.estimatedAvailabilities || []).some(availability => availability.estimatedAvailabilityStatus === 'OUT_OF_STOCK')
   };

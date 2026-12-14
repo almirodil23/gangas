@@ -16,6 +16,11 @@ export function ebayMarketplaces(env = process.env) {
   return [...new Set(selected)];
 }
 
+export function marketForCycle(markets, index) {
+  if (markets.length < 2 || index % 2 === 0) return markets[0];
+  return markets[1 + Math.floor(index / 2) % (markets.length - 1)];
+}
+
 async function accessToken(credentials) {
   if (token && Date.now() < expiresAt) return token;
   const authorization = Buffer.from(`${credentials.clientId}:${credentials.clientSecret}`).toString('base64');

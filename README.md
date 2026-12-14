@@ -5,10 +5,11 @@ Rastreador de artículos usados con umbrales de precio, revisión de descripció
 ## Estado real
 
 - Whapi aceptó un mensaje de prueba y llegó al grupo.
-- En una prueba anterior NordVPN permitió acceder a Wallapop. El 14/12/2026 la misma búsqueda desde Chromium automatizado devolvió una página de error HTTP 200 sin anuncios, también al cambiar la ordenación. Se está diagnosticando esta diferencia; un ciclo con cero resultados no prueba que no haya anuncios.
+- El 14/12/2026 Wallapop devolvía una página de error HTTP 200 sin anuncios en los nodos NordVPN `es305` y `es312`. Al conectar con `es342`, tanto Chrome del servidor como Chromium del contenedor volvieron a mostrar resultados; una búsqueda de Olympus mju II devolvió 52 enlaces en la página y el scraper recuperó sus primeros 20. Si la VPN cambia de nodo, revisa los contadores de Wallapop: cero resultados pueden indicar bloqueo, no ausencia de anuncios.
 - La primera prueba de Vinted revisó 134 fichas nuevas y omitió 45 ya vistas. En el siguiente barrido Vinted devolvió resultados, pero los primeros 20 de la cámara ya estaban registrados y sus muestras eran de otros modelos.
 - El barrido único con avisos reales del 14/12/2026 revisó 576 fichas nuevas y omitió 1324 ya vistas. Whapi aceptó 7 avisos de eBay, de los que al menos 5 eran falsos positivos (recambios y cámaras averiadas). Se añadieron exclusiones deterministas por condición eBay `7000`, términos de avería y títulos de recambios. Ahora solo se envía un anuncio si el texto confirma funcionamiento y las fotos muestran el aparato sin daños visibles. Los avisos ya enviados permanecen registrados y no se reenvían.
 - La identidad SSH del servidor y una clave exclusiva de despliegue fueron comprobadas. El despliegue se controla con GitHub Actions y la activación de mensajes reales requiere `send_alerts=true`.
+- El monitor periódico quedó activado con las tres plataformas, avisos reales y un intervalo de diez minutos. España se consulta en eBay en cada ciclo y los demás mercados europeos rotan. El registro `data/state.json` se conserva entre despliegues.
 
 ## Puesta en marcha
 

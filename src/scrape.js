@@ -3,8 +3,9 @@ import {priceFromText} from './rules.js';
 const platforms = {
   wallapop: (q,maxPrice) => `https://es.wallapop.com/search?max_sale_price=${encodeURIComponent(maxPrice)}&keywords=${encodeURIComponent(q)}&order_by=newest`,
   vinted: (q,maxPrice) => `https://www.vinted.es/catalog?search_text=${encodeURIComponent(q)}&price_to=${encodeURIComponent(maxPrice)}&order=newest_first`,
+  ebay: (q,maxPrice) => `https://www.ebay.es/sch/i.html?_nkw=${encodeURIComponent(q)}&_udhi=${encodeURIComponent(maxPrice)}&_sop=10&LH_BIN=1`,
 };
-const allowed = {wallapop:['es.wallapop.com'],vinted:['www.vinted.es']};
+const allowed = {wallapop:['es.wallapop.com'],vinted:['www.vinted.es'],ebay:['www.ebay.es']};
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function search(browser, platform, query, maxPrice = 75) {
@@ -22,8 +23,8 @@ export async function search(browser, platform, query, maxPrice = 75) {
     }
     await page.waitForTimeout(4500);
     const links = await page.locator('a[href]').evaluateAll((anchors, p) => {
-      const rx = p === 'vinted' ? /\/items\/\d+/ : /\/item\/[^/?]+-\d+/;
-      return [...new Set(anchors.map(a => a.href).filter(h => rx.test(new URL(h).pathname)))].slice(0,12);
+      const rx = p === 'vinted' ? /\/items\/\d+/ : p === 'ebay' ? /\/itm\/(?:[^/]+\/)?\d+/ : /\/item\/[^/?]+-\d+/;
+      return [...new Set(anchors.map(a => a.href).filter(h => rx.test(new URL(h).pathname)))].slice(0,20);
     }, platform);
     if (!links.length) throw new Error(`${platform}: no se encontraron anuncios (revisar estructura, bloqueo o resultados)`);
     return links.filter(h => allowed[platform].includes(new URL(h).hostname));
@@ -57,9 +58,10 @@ export async function detail(browser, platform, url) {
       const product = ld.flatMap(x => x['@graph'] || [x]).find(x => /Product/i.test(String(x['@type'] || ''))) || {};
       const offer = Array.isArray(product.offers)?product.offers[0]:product.offers || {};
       const images = [...new Set([...(Array.isArray(product.image)?product.image:[product.image]),meta('og:image'),...Array.from(document.querySelectorAll('main img, article img')).map(i => i.currentSrc || i.src)].filter(Boolean))].slice(0,5);
-      return {title:product.name || meta('og:title') || document.querySelector('h1')?.textContent || '',description:product.description || meta('og:description') || meta('description') || '',price:offer.price || '',images};
+      const removed = location.hostname.endsWith('vinted.es') && /(?:¡eliminado!|articulo eliminado|artículo eliminado|articulo vendido|artículo vendido)/i.test(document.body.innerText.slice(0,800));
+      return {title:product.name || meta('og:title') || document.querySelector('h1')?.textContent || '',description:product.description || meta('og:description') || meta('description') || '',price:offer.price || '',currency:offer.priceCurrency || '',available:!removed,images};
     });
-    const price = Number(String(fields.price).replace(',','.')) || priceFromText(fields.title) || priceFromText(await page.locator('body').innerText());
+    const price = Number(String(fields.price).replace(',','.')) || (platform === 'wallapop' ? priceFromText(fields.title) || priceFromText(await page.locator('body').innerText()) : null);
     return {...fields,title:String(fields.title).trim(),description:String(fields.description).trim(),price,images:fields.images.filter(u => {try {return new URL(u).protocol === 'https:';} catch{return false;}}),url,platform};
   } finally { await page.close(); await delay(1200); }
 }

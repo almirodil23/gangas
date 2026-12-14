@@ -10,6 +10,18 @@ const browser=await chromium.launch({headless:false,args:['--disable-dev-shm-usa
 const context=await browser.newContext({locale:'es-ES'});
 try {
   for (const platform of ['wallapop','vinted']) {
+    if (platform==='wallapop') {
+      for (const order of ['most_relevance','most_recent','']) {
+        const probe=await context.newPage();
+        try {
+          const target=`https://es.wallapop.com/search?max_sale_price=75&keywords=olympus+mju+ii${order ? `&order_by=${order}` : ''}`;
+          const response=await probe.goto(target,{waitUntil:'domcontentloaded',timeout:45000});
+          await probe.waitForTimeout(6000);
+          console.log('WALLAPOP ORDER',order || '(none)',response?.status(),await probe.title(),await probe.locator('a[href*="/item/"]').count(),(await probe.locator('body').innerText()).slice(-400).replace(/\s+/g,' '));
+        } catch (error) {console.log('WALLAPOP ORDER ERROR',order,error.message);}
+        finally {await probe.close();}
+      }
+    }
     const url=platform==='wallapop'
       ? 'https://es.wallapop.com/search?max_sale_price=75&keywords=olympus%20mju%201&order_by=newest'
       : 'https://www.vinted.es/catalog?search_text=olympus%20mju%201&price_to=75&order=newest_first';

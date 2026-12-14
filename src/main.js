@@ -73,9 +73,10 @@ async function cycle() {
           record.status=text.status;
           console.log(`Candidato «${listing.title}» ${listing.price} €: ${url} · texto ${text.status}`);
           if (text.status === 'reject') {await save(previous);continue;}
-          const vision = await inspectImages(listing,{url:process.env.OLLAMA_URL,model:process.env.OLLAMA_MODEL,label:item.name});
+          const vision = await inspectImages(listing,{apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL,label:item.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.
           record.status=vision.verdict;
+          if (vision.verdict === 'unavailable') record.reviewed=false; // Reintentar si la API o las fotos fallan.
           if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);await save(previous);continue;}
           const body=message(listing,item,text,vision);
           if (dryRun) console.log('[DRY RUN]',body);

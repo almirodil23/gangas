@@ -16,6 +16,14 @@ test('descarta afirmaciones de funcionamiento incierto',()=>{
   assert.equal(assessText({title:'Pioneer CDJ-350',description:'Desconozco si funciona correctamente'}).status,'reject');
 });
 test('no certifica funcionamiento con descripción escasa',()=>assert.equal(assessText({title:'Olympus MJU',description:'Bonita'}).status,'review'));
+test('no envía por fotos un anuncio que no confirma funcionamiento',()=>{
+  assert.equal(assessText({title:'Olympus Mju 1',description:'Bonita cámara analógica con funda y batería'}).status,'review');
+  assert.equal(assessText({title:'Pioneer CDJ-350',description:'Equipo en buen estado estético, ver fotos'}).status,'review');
+  assert.equal(assessText({title:'Xone 92',description:'Funciona pero tiene un fallo en un fader'}).status,'reject');
+  assert.equal(assessText({title:'Olympus mju II',description:'Testata e funzionante, completa di custodia'}).status,'pass');
+  assert.equal(assessText({title:'Olympus mju II',description:'Non funzionante, solo per ricambi'}).status,'reject');
+  assert.equal(assessText({title:'Olympus mju II',description:'Funcioniert nicht, defekt'}).status,'reject');
+});
 test('precio europeo',()=>assert.equal(priceFromText('Cámara por 69,50 €'),69.5));
 test('todos los artículos tienen modelo y umbral específico',()=>{
   const examples={

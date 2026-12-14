@@ -28,3 +28,14 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: Compare host Chrome with undetected-chromedriver
+        run: |
+          for attempt in 1 2 3 4; do
+            scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 scripts/probe-host-uc.py root@116.203.79.167:/opt/gangas-bot/scripts/ && break
+            sleep 5
+          done
+          for attempt in 1 2 3 4; do
+            ssh -o ServerAliveInterval=30 -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'python3 -m venv /opt/gangas-bot/probe-venv && /opt/gangas-bot/probe-venv/bin/python -m pip -q install undetected-chromedriver && DISPLAY=:2 /opt/gangas-bot/probe-venv/bin/python /opt/gangas-bot/scripts/probe-host-uc.py' && exit 0
+            sleep 5
+          done
+          exit 1

@@ -1,24 +1,24 @@
 import {chromium} from 'playwright';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {candidate,assessText} from './rules.js';
 import {search,detail} from './scrape.js';
 import {inspectImages} from './vision.js';
+import {listingKey,wasReviewed} from './state.js';
 
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
 const dryRun = process.env.DRY_RUN !== 'false';
 const interval = Math.max(15,Number(process.env.INTERVAL_MINUTES || 30));
-const platforms = (process.env.PLATFORMS || 'wallapop').split(',').map(p=>p.trim()).filter(p=>['wallapop','vinted'].includes(p));
+const platforms = (process.env.PLATFORMS || 'wallapop').split(',').map(p=>p.trim()).filter(p=>['wallapop','vinted','ebay'].includes(p));
 const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.trim()).filter(Boolean));
 const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
 const alertLimit = Math.max(1,Number(process.env.ALERT_LIMIT || 3));
 let running = false;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
-async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); await writeFile(storePath,JSON.stringify(s,null,2));}
-async function notify(listing,item,text,vision) {
-  const body = `🔎 ${item.name}\n${listing.price} € (límite: <${item.maxPrice} €) · ${listing.platform}\n${text.reason}\nFotos: ${vision.reason}\n${listing.url}`;
-  if (dryRun) {console.log('[DRY RUN]',body);return;}
+async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); const temp=new URL('../data/state.json.tmp',import.meta.url); await writeFile(temp,JSON.stringify(s,null,2)); await rename(temp,storePath);}
+function message(listing,item,text,vision) {return `🔎 ${item.name}\n${listing.price} € (límite: <${item.maxPrice} €) · ${listing.platform}\n${text.reason}\nFotos: ${vision.reason}\n${listing.url}`;}
+async function notify(body) {
   if (!process.env.WHAPI_TOKEN || !process.env.WHAPI_TO) throw new Error('Faltan WHAPI_TOKEN o WHAPI_TO');
   const response = await fetch('https://gate.whapi.cloud/messages/text',{method:'POST',headers:{authorization:`Bearer ${process.env.WHAPI_TOKEN}`,'content-type':'application/json'},body:JSON.stringify({to:process.env.WHAPI_TO,body}),signal:AbortSignal.timeout(20000)});
   if (!response.ok) throw new Error(`Whapi HTTP ${response.status}: ${(await response.text()).slice(0,200)}`);
@@ -32,6 +32,11 @@ async function cycle() {
     const previous = await state();
     const seen = new Set();
     let sent = 0;
+    if (!dryRun) for (const [key, record] of Object.entries(previous)) {
+      if (!record.pendingMessage || sent >= alertLimit) continue;
+      try {await notify(record.pendingMessage); record.alerted=true; delete record.pendingMessage; record.sentAt=new Date().toISOString(); await save(previous); sent++;}
+      catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
+    }
     browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
     const context = await browser.newContext({locale:'es-ES'});
     if (platforms.includes('wallapop')) {
@@ -54,22 +59,32 @@ async function cycle() {
       try {links = await search(context,platform,query,item.maxPrice);} catch(e) {console.error(e.message);continue;}
       console.log(`${item.id} ${platform} «${query}»: ${links.length} anuncios encontrados`);
       for (const url of links) {
-        const key = `${item.id}:${platform}:${new URL(url).pathname}`;
-        if (seen.has(key)) continue;
+        const key = listingKey(platform,url);
+        if (seen.has(key) || wasReviewed(previous,platform,url)) continue;
         seen.add(key);
         try {
           const listing = await detail(context,platform,url);
-          if (previous[key]?.alerted && listing.price >= previous[key].price) continue;
-          if (!candidate(item,listing)) continue;
+          const record={reviewed:true,itemId:item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
+          previous[key]=record;
+          if (!candidate(item,listing)) {await save(previous);continue;}
           const text = assessText(listing);
+          record.status=text.status;
           console.log(`Candidato «${listing.title}» ${listing.price} €: ${url} · texto ${text.status}`);
-          if (text.status === 'reject') continue;
+          if (text.status === 'reject') {await save(previous);continue;}
           const vision = await inspectImages(listing,{url:process.env.OLLAMA_URL,model:process.env.OLLAMA_MODEL,label:item.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.
-          if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);continue;}
-          await notify(listing,item,text,vision);
-          if (!dryRun) {previous[key]={price:listing.price,alerted:true,at:new Date().toISOString()};await save(previous);}
-          if (!dryRun && ++sent >= alertLimit) return;
+          record.status=vision.verdict;
+          if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);await save(previous);continue;}
+          const body=message(listing,item,text,vision);
+          if (dryRun) console.log('[DRY RUN]',body);
+          else {
+            record.pendingMessage=body;
+            if (sent < alertLimit) {
+              try {await notify(body);record.alerted=true;record.sentAt=new Date().toISOString();delete record.pendingMessage;sent++;}
+              catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
+            }
+          }
+          await save(previous);
         } catch(e) {console.error(`${platform} ${url}: ${e.message}`);}
       }
     }

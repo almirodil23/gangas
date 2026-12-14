@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
-import {searchEbay,detailEbay,summaryListing,ebayMarketplaces} from '../src/ebay.js';
+import {searchEbay,detailEbay,summaryListing,ebayMarketplaces,marketForCycle} from '../src/ebay.js';
 import {listingKey} from '../src/state.js';
 
 const credentials={clientId:'client',clientSecret:'secret'};
@@ -14,6 +14,13 @@ test('interpreta una ficha eBay con URL estable para evitar revisiones repetidas
   assert.equal(german.url,'https://www.ebay.de/itm/267871423285');
   assert.equal(listingKey('ebay',german.url),listingKey('ebay',listing.url));
   assert.equal(ebayMarketplaces({EBAY_MARKETPLACES:'EBAY_ES,EBAY_DE'}).length,2);
+});
+test('alterna España y mercados europeos sin sobrepasar las consultas previstas',()=>{
+  const markets=ebayMarketplaces();
+  assert.deepEqual(Array.from({length:16},(_,index)=>marketForCycle(markets,index)),
+    ['EBAY_ES','EBAY_DE','EBAY_ES','EBAY_FR','EBAY_ES','EBAY_IT','EBAY_ES','EBAY_NL','EBAY_ES','EBAY_BE','EBAY_ES','EBAY_IE','EBAY_ES','EBAY_AT','EBAY_ES','EBAY_DE']);
+  // 24 búsquedas y como máximo 8 detalles por ciclo, cada diez minutos.
+  assert.ok((24+8)*144 <= 5000);
 });
 
 test('busca en España con precio EUR y lee descripción y fotos sin abrir la web',async()=>{

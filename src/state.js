@@ -10,5 +10,6 @@ export function wasReviewed(records, platform, url) {
   const key = listingKey(platform, url);
   if (records[key]?.reviewed || records[key]?.alerted) return true;
   // Estado creado antes de usar IDs comunes entre búsquedas solapadas.
-  return Object.entries(records).some(([oldKey, value]) => oldKey.endsWith(`:${platform}:${new URL(url).pathname}`) && value.alerted);
+  return Object.entries(records).some(([oldKey, value]) =>
+    value.alerted && oldKey.includes(`:${platform}:`) && oldKey.match(/(\d+)\/?$/)?.[1] === key.split(':')[1]);
 }

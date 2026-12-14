@@ -1,10 +1,10 @@
 import {chromium} from 'playwright';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
-import {candidate,assessText} from './rules.js';
+import {candidate,matchingItem,assessText} from './rules.js';
 import {search,detail} from './scrape.js';
 import {inspectImages} from './vision.js';
 import {listingKey,wasReviewed} from './state.js';
-import {searchEbay,detailEbay,ebayCredentials,ebayMarketplaces} from './ebay.js';
+import {searchEbay,detailEbay,ebayCredentials,ebayMarketplaces,marketForCycle} from './ebay.js';
 
 const config = JSON.parse(await readFile(new URL('../config/items.json',import.meta.url),'utf8'));
 const storePath = new URL('../data/state.json',import.meta.url);
@@ -15,7 +15,7 @@ const selectedIds = new Set((process.env.ITEM_IDS || '').split(',').map(id=>id.t
 const items = selectedIds.size ? config.filter(item=>selectedIds.has(item.id)) : config;
 const alertLimit = Math.max(1,Number(process.env.ALERT_LIMIT || 3));
 let running = false;
-let ebayMarketIndex = 0;
+let scanIndex = 0;
 
 async function state() {try {return JSON.parse(await readFile(storePath,'utf8'));} catch (e) {if (e.code==='ENOENT') return {}; throw e;}}
 async function save(s) {await mkdir(new URL('../data/',import.meta.url),{recursive:true}); const temp=new URL('../data/state.json.tmp',import.meta.url); await writeFile(temp,JSON.stringify(s,null,2)); await rename(temp,storePath);}
@@ -35,8 +35,10 @@ async function cycle() {
   try {
     const previous = await state();
     const markets = ebayMarketplaces();
-    // ES en cada ciclo; un segundo mercado europeo rota para respetar la cuota diaria.
-    const ebayMarkets = markets.length < 2 ? markets : [markets[0], markets[1 + ebayMarketIndex++ % (markets.length - 1)]];
+    // Un mercado por ciclo: España se alterna con los otros siete para respetar la cuota diaria.
+    const ebayMarkets = [marketForCycle(markets,scanIndex)];
+    const offset = scanIndex++ * 8 % items.length;
+    const scanItems = [...items.slice(offset),...items.slice(0,offset)];
     let ebayDetails = 0;
     const seen = new Set();
     let sent = 0;
@@ -62,7 +64,7 @@ async function cycle() {
         } finally {await page.close();}
       }
     }
-    for (const item of items) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? ebayMarkets : [''])) {
+    for (const item of scanItems) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? ebayMarkets : [''])) {
       let results;
       try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials(),marketplace) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
       catch(e) {counts[platform].errors++; console.error(e.message);continue;}
@@ -75,27 +77,28 @@ async function cycle() {
         seen.add(key);
         try {
           // La búsqueda de eBay ya trae título y precio: no pedir detalles para artículos claramente ajenos.
-          const maybeMatch = platform !== 'ebay' || candidate(item,result) ||
+          const maybeMatch = platform !== 'ebay' || items.some(entry=>candidate(entry,result)) ||
             item.id === 'olympus-mju-i' && /\b(?:mju|stylus)\b/i.test(result.title);
-          if (platform === 'ebay' && maybeMatch && ebayDetails >= 10) continue;
+          if (platform === 'ebay' && maybeMatch && ebayDetails >= 8) continue;
           if (platform === 'ebay' && maybeMatch) ebayDetails++;
           const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(context,platform,url);
-          const record={reviewed:true,itemId:item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
+          const match=matchingItem(items,listing);
+          const record={reviewed:true,itemId:match?.id || item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
           previous[key]=record;
           reviewed++;
           counts[platform].reviewed++;
-          if (!candidate(item,listing)) {await save(previous);continue;}
+          if (!match) {await save(previous);continue;}
           counts[platform].candidates++;
           const text = assessText(listing);
           record.status=text.status;
           console.log(`Candidato «${listing.title}» ${listing.price} €: ${url} · texto ${text.status}`);
           if (text.status !== 'pass') {await save(previous);continue;}
-          const vision = await inspectImages(listing,{apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL,label:item.name});
+          const vision = await inspectImages(listing,{apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL,label:match.name});
           // La inspección visual solo descarta daños visibles; no certifica funcionamiento.
           record.status=vision.verdict;
           if (vision.verdict === 'unavailable') record.reviewed=false; // Reintentar si la API o las fotos fallan.
           if (vision.verdict !== 'ok') {console.log(`Revisión visual pendiente: ${url}: ${vision.reason}`);await save(previous);continue;}
-          const body=message(listing,item,text,vision);
+          const body=message(listing,match,text,vision);
           if (dryRun) console.log('[DRY RUN]',body);
           else {
             record.pendingMessage=body;

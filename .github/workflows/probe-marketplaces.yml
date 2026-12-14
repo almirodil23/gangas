@@ -25,10 +25,10 @@ jobs:
             sleep 5
           done
           exit 1
-      - name: Inspect Vinted detail and eBay access
+      - name: Validate Vinted photo review
         run: |
           for attempt in 1 2 3 4; do
-            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose run --rm --no-deps -v /opt/gangas-bot/scripts:/app/scripts:ro --entrypoint xvfb-run bot -a node scripts/probe-marketplaces.js && docker compose ps' && exit 0
+            ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d ollama && trap "docker compose stop ollama" EXIT && docker compose run --rm --no-deps -v /opt/gangas-bot/scripts:/app/scripts:ro --entrypoint xvfb-run bot -a node scripts/probe-marketplaces.js && docker compose ps' && exit 0
             sleep 5
           done
           exit 1

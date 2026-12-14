@@ -13,3 +13,8 @@ test('una ficha revisada se salta aun si no generó alerta',()=>{
   assert.equal(wasReviewed(records,'vinted','https://www.vinted.es/items/12345-otra-ruta'),true);
   assert.equal(wasReviewed(records,'vinted','https://www.vinted.es/items/12346-otra-ruta'),false);
 });
+test('respeta los avisos guardados con el formato antiguo',()=>{
+  const url='https://es.wallapop.com/item/allen-heath-xone-22-1321328160';
+  const records={'xone-22:wallapop:/item/allen-heath-xone-22-1321328160':{alerted:true,price:135}};
+  assert.equal(wasReviewed(records,'wallapop',url),true);
+});

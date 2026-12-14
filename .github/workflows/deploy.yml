@@ -1,7 +1,5 @@
 name: Deploy
 on:
-  push:
-    paths: ['.github/workflows/deploy.yml']
   workflow_dispatch:
     inputs:
       send_alerts:
@@ -43,7 +41,7 @@ jobs:
         env:
           WHAPI_TOKEN: ${{ secrets.WHAPI_TOKEN }}
           WHAPI_TO: ${{ secrets.WHAPI_TO }}
-          SEND_ALERTS: ${{ github.event_name == 'push' || inputs.send_alerts }}
+          SEND_ALERTS: ${{ inputs.send_alerts }}
         run: |
           test -n "$WHAPI_TOKEN"
           test -n "$WHAPI_TO"

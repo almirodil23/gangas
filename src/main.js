@@ -68,7 +68,12 @@ async function cycle() {
       for (const result of results) {
         const {url} = result;
         const key = listingKey(platform,url);
-        if (seen.has(key) || wasReviewed(previous,platform,url)) {skipped++;counts[platform].skipped++;continue;}
+        // Las fichas de Vinted procesadas por el parser anterior podían estar
+        // marcadas como no disponibles por texto genérico de la página.
+        const old = previous[key];
+        const retryOldVinted = platform === 'vinted' && old?.status === 'irrelevant' && !old.parserVersion &&
+          items.some(entry=>candidate(entry,{...old,platform,available:true,currency:'EUR'}));
+        if (seen.has(key) || wasReviewed(previous,platform,url) && !retryOldVinted) {skipped++;counts[platform].skipped++;continue;}
         seen.add(key);
         try {
           // La búsqueda de eBay ya trae título y precio: no pedir detalles para artículos claramente ajenos.
@@ -78,7 +83,7 @@ async function cycle() {
           if (platform === 'ebay' && maybeMatch) ebayDetails++;
           const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(context,platform,url);
           const match=matchingItem(items,listing);
-          const record={reviewed:true,itemId:match?.id || item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString()};
+          const record={reviewed:true,itemId:match?.id || item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString(),...(platform === 'vinted' ? {parserVersion:2} : {})};
           previous[key]=record;
           reviewed++;
           counts[platform].reviewed++;

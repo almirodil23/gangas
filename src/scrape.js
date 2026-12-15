@@ -8,6 +8,11 @@ const platforms = {
 const allowed = {wallapop:['es.wallapop.com'],vinted:['www.vinted.es'],ebay:['www.ebay.es']};
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+export function unavailableVintedItem({availability = '', title = ''}) {
+  return /(?:SoldOut|OutOfStock|Discontinued)/i.test(String(availability)) ||
+    /^(?:¡?eliminado!?|artículo (?:eliminado|vendido))$/i.test(String(title).trim());
+}
+
 export async function search(browser, platform, query, maxPrice = 75) {
   const page = await browser.newPage();
   try {
@@ -58,10 +63,13 @@ export async function detail(browser, platform, url) {
       const product = ld.flatMap(x => x['@graph'] || [x]).find(x => /Product/i.test(String(x['@type'] || ''))) || {};
       const offer = Array.isArray(product.offers)?product.offers[0]:product.offers || {};
       const images = [...new Set([...(Array.isArray(product.image)?product.image:[product.image]),meta('og:image'),...Array.from(document.querySelectorAll('main img, article img')).map(i => i.currentSrc || i.src)].filter(Boolean))].slice(0,5);
-      const removed = location.hostname.endsWith('vinted.es') && /(?:¡eliminado!|articulo eliminado|artículo eliminado|articulo vendido|artículo vendido)/i.test(document.body.innerText.slice(0,800));
-      return {title:product.name || meta('og:title') || document.querySelector('h1')?.textContent || '',description:product.description || meta('og:description') || meta('description') || '',price:offer.price || '',currency:offer.priceCurrency || '',available:!removed,images};
+      // El texto general de Vinted puede mencionar «artículo vendido» aunque
+      // la ficha abierta siga disponible. Usar solo datos de esta ficha.
+      const availability = String(offer.availability || meta('product:availability'));
+      const title = product.name || meta('og:title') || document.querySelector('h1')?.textContent || '';
+      return {title,description:product.description || meta('og:description') || meta('description') || '',price:offer.price || '',currency:offer.priceCurrency || '',availability,images};
     });
     const price = Number(String(fields.price).replace(',','.')) || (platform === 'wallapop' ? priceFromText(fields.title) || priceFromText(await page.locator('body').innerText()) : null);
-    return {...fields,title:String(fields.title).trim(),description:String(fields.description).trim(),price,images:fields.images.filter(u => {try {return new URL(u).protocol === 'https:';} catch{return false;}}),url,platform};
+    return {...fields,title:String(fields.title).trim(),description:String(fields.description).trim(),price,available:platform !== 'vinted' || !unavailableVintedItem(fields),images:fields.images.filter(u => {try {return new URL(u).protocol === 'https:';} catch{return false;}}),url,platform};
   } finally { await page.close(); await delay(1200); }
 }

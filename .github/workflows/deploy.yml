@@ -74,7 +74,7 @@ jobs:
             sleep 5
           done
           test "$started" -eq 1
-          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && docker compose run --rm --no-deps --entrypoint xvfb-run bot -a node scripts/probe-wallapop-egress.js' || {
+          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && docker compose run --rm --no-deps -v /opt/gangas-bot/scripts/probe-wallapop-egress.js:/app/probe-wallapop-egress.js:ro --entrypoint xvfb-run bot -a node /app/probe-wallapop-egress.js' || {
             echo 'Autoriza el contenedor Tailscale desde el enlace privado de: docker compose logs wallapop-egress; después repite Deploy.'
             exit 1
           }

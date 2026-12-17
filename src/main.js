@@ -25,6 +25,8 @@ async function cycle() {
   if (running) return;
   running=true;
   let browser;
+  let context;
+  let wallapopContext;
   let reviewed=0, skipped=0;
   const counts=Object.fromEntries(platforms.map(platform=>[platform,{found:0,reviewed:0,skipped:0,candidates:0,alerts:0,errors:0}]));
   try {
@@ -43,13 +45,18 @@ async function cycle() {
       catch(error) {console.error(`Aviso pendiente ${key}: ${error.message}`);}
     }
     if (platforms.some(platform => platform !== 'ebay')) browser = await chromium.launch({headless:false,args:['--disable-dev-shm-usage']});
-    const context = browser ? await browser.newContext({locale:'es-ES'}) : null;
+    context = browser ? await browser.newContext({locale:'es-ES'}) : null;
+    const wallapopProxy = process.env.WALLAPOP_PROXY;
+    wallapopContext = context && platforms.includes('wallapop') && wallapopProxy
+      ? await browser.newContext({locale:'es-ES',proxy:{server:wallapopProxy}})
+      : context;
+    const contextFor = platform => platform === 'wallapop' ? wallapopContext : context;
     if (platforms.includes('wallapop')) {
       for (let attempt=1; attempt<=3; attempt++) {
-        const page = await context.newPage();
+        const page = await wallapopContext.newPage();
         try {
           const response = await page.goto('https://es.wallapop.com/', {waitUntil:'domcontentloaded',timeout:45000});
-          if (!response || response.status() >= 400) throw new Error(`Portada Wallapop HTTP ${response?.status() ?? 'sin respuesta'}; comprueba NordVPN`);
+          if (!response || response.status() >= 400) throw new Error(`Portada Wallapop HTTP ${response?.status() ?? 'sin respuesta'}`);
           await page.waitForTimeout(3000);
           break;
         } catch (error) {
@@ -61,7 +68,7 @@ async function cycle() {
     }
     for (const item of scanItems) for (const platform of platforms) for (const query of item.queries) for (const marketplace of (platform === 'ebay' ? ebayMarkets : [''])) {
       let results;
-      try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials(),marketplace) : (await search(context,platform,query,item.maxPrice)).map(url => ({url}));}
+      try {results = platform === 'ebay' ? await searchEbay(query,item.maxPrice,ebayCredentials(),marketplace) : (await search(contextFor(platform),platform,query,item.maxPrice)).map(url => ({url}));}
       catch(e) {counts[platform].errors++; console.error(e.message);continue;}
       counts[platform].found+=results.length;
       console.log(`${item.id} ${platform} ${marketplace} «${query}»: ${results.length} anuncios encontrados`);
@@ -81,7 +88,7 @@ async function cycle() {
             item.id === 'olympus-mju-i' && /\b(?:mju|stylus)\b/i.test(result.title);
           if (platform === 'ebay' && maybeMatch && ebayDetails >= 8) continue;
           if (platform === 'ebay' && maybeMatch) ebayDetails++;
-          const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(context,platform,url);
+          const listing = platform === 'ebay' ? (maybeMatch ? await detailEbay(result,ebayCredentials()) : result) : await detail(contextFor(platform),platform,url);
           const match=matchingItem(items,listing);
           const record={reviewed:true,itemId:match?.id || item.id,title:listing.title,price:listing.price,url,status:'irrelevant',at:new Date().toISOString(),...(platform === 'vinted' ? {parserVersion:2} : {})};
           previous[key]=record;
@@ -111,7 +118,7 @@ async function cycle() {
         } catch(e) {counts[platform].errors++;console.error(`${platform} ${url}: ${e.message}`);}
       }
     }
-  } finally {console.log(`Ciclo: ${reviewed} anuncios nuevos revisados, ${skipped} ya vistos omitidos; por plataforma: ${JSON.stringify(counts)}`);await browser?.close();running=false;}
+  } finally {console.log(`Ciclo: ${reviewed} anuncios nuevos revisados, ${skipped} ya vistos omitidos; por plataforma: ${JSON.stringify(counts)}`);if (wallapopContext && wallapopContext !== context) await wallapopContext.close();await context?.close();await browser?.close();running=false;}
 }
 
 await cycle().catch(e=>console.error('Ciclo:',e));

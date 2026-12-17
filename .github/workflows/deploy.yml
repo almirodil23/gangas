@@ -51,7 +51,7 @@ jobs:
           test -n "$EBAY_CLIENT_SECRET"
           umask 077
           if [ "$SEND_ALERTS" = true ]; then dry_run=false; else dry_run=true; fi
-          printf 'WAHA_URL=http://waha:3000\nWAHA_SESSION=default\nWAHA_TO=%s\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=10\nALERT_LIMIT=5\nPLATFORMS=wallapop,vinted,ebay\n' "$WAHA_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
+          printf 'WAHA_URL=http://waha:3000\nWAHA_SESSION=default\nWAHA_TO=%s\nWALLAPOP_PROXY=socks5://wallapop-egress:1055\nOPENAI_API_KEY=%s\nOPENAI_MODEL=gpt-6-luna\nEBAY_CLIENT_ID=%s\nEBAY_CLIENT_SECRET=%s\nEBAY_MARKETPLACES=EBAY_ES,EBAY_DE,EBAY_FR,EBAY_IT,EBAY_NL,EBAY_BE,EBAY_IE,EBAY_AT\nDRY_RUN=%s\nINTERVAL_MINUTES=10\nALERT_LIMIT=5\nPLATFORMS=wallapop,vinted,ebay\n' "$WAHA_TO" "$OPENAI_API_KEY" "$EBAY_CLIENT_ID" "$EBAY_CLIENT_SECRET" "$dry_run" > /tmp/gangas-env
           uploaded=0
           for attempt in 1 2 3 4; do
             if scp -o ConnectTimeout=10 -i ~/.ssh/id_deploy -P 2222 /tmp/gangas-env root@116.203.79.167:/opt/gangas-bot/.env; then uploaded=1; break; fi
@@ -64,18 +64,22 @@ jobs:
             sleep 5
           done
           exit 1
-      - name: Start WAHA and optionally activate bot
+      - name: Start WAHA and private Wallapop egress
         env:
           SEND_ALERTS: ${{ inputs.send_alerts }}
         run: |
           started=0
           for attempt in 1 2 3 4; do
-            if ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && sh scripts/ensure-waha-env.sh && docker compose up -d waha'; then started=1; break; fi
+            if ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && sh scripts/ensure-waha-env.sh && docker compose up -d waha wallapop-egress'; then started=1; break; fi
             sleep 5
           done
           test "$started" -eq 1
+          ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose build bot && docker compose run --rm --no-deps --entrypoint xvfb-run bot -a node scripts/probe-wallapop-egress.js' || {
+            echo 'Autoriza el contenedor Tailscale desde el enlace privado de: docker compose logs wallapop-egress; después repite Deploy.'
+            exit 1
+          }
           if [ "$SEND_ALERTS" = true ]; then
-            ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --build --no-deps --force-recreate bot && docker compose ps'
+            ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose up -d --no-deps --force-recreate bot && docker compose ps'
           else
             ssh -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 'cd /opt/gangas-bot && docker compose stop bot && docker compose ps'
           fi

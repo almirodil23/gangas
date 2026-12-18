@@ -76,8 +76,11 @@ jobs:
           test "$started" -eq 1
           run_remote() {
             for attempt in 1 2 3 4; do
-              if ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 "$1"; then return 0; fi
-              result=$?
+              if ssh -o ConnectTimeout=10 -i ~/.ssh/id_deploy -p 2222 root@116.203.79.167 "$1"; then
+                return 0
+              else
+                result=$?
+              fi
               if [ "$result" -ne 255 ]; then return "$result"; fi
               sleep 5
             done

@@ -16,17 +16,18 @@ try {
     const exitIp = (await page.locator('body').innerText()).trim();
     console.log(`Salida directa: ${directIp}; salida Android: ${exitIp}`);
     if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(exitIp) || exitIp === directIp) throw new Error('El proxy no está usando otra salida IPv4');
+    let failed = false;
     for (const order of ['most_relevance','newest']) {
       const response = await page.goto(`https://es.wallapop.com/search?max_sale_price=75&keywords=olympus+mju+ii&order_by=${order}`,{waitUntil:'domcontentloaded',timeout:45000});
-      await page.waitForTimeout(6000);
+      await page.locator('a[href*="/item/"]').first().waitFor({state:'attached',timeout:15000}).catch(()=>{});
       const links = await page.locator('a[href*="/item/"]').count();
-      const title = await page.title();
-      console.log(`Wallapop ${order}: HTTP ${response?.status()} · ${title} · ${links} enlaces`);
+      console.log(`Wallapop ${order}: HTTP ${response?.status()} · ${await page.title()} · ${links} enlaces · URL ${page.url()}`);
       if (response?.status() !== 200 || links < 1) {
-        const excerpt = (await page.locator('body').innerText()).replace(/\s+/g,' ').slice(0,250);
-        console.log(`Wallapop ${order}: página recibida: ${excerpt}`);
-        throw new Error(`Wallapop ${order} no devolvió anuncios por la salida Android`);
+        const body = (await page.locator('body').innerText()).replace(/\s+/g,' ');
+        console.log(`Wallapop ${order}: texto final: ${body.slice(-800)}`);
+        failed = true;
       }
     }
+    if (failed) throw new Error('Alguna búsqueda de Wallapop no devolvió anuncios');
   } finally {await home.close();await normal.close();}
 } finally {await browser.close();}
